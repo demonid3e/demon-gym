@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.8";
+const APP_VERSION="v0.21.9";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -328,12 +328,14 @@ function indexSets(workouts){const map=new Map();
   return map;}
 function sameSet(a,b){const eq=(x,y)=>(x==null?0:x)===(y==null?0:y);
   return eq(a.weight,b.weight)&&eq(a.reps,b.reps)&&eq(a.seconds,b.seconds);}
-function mergePreview(existing,imported){const idx=indexSets(existing);
+function mergePreview(existing,imported){const idx=indexSets(existing);const processed=new Set();
   let newSets=0,dupSets=0;const conflicts=[];const newWorkoutKeys=new Set();const existingW=new Set(existing.map(w=>w.date+"|"+w.name));
   for(const w of imported){const seenByEx={};
     for(const ex of w.exercises){let n=0;const seen={};
       for(const s of ex.sets){const label=s.type&&s.type!=="normal"?SET_TYPE_LABEL[s.type]:String(++n);
         seen[label]=(seen[label]||0)+1;const k=setKey(w.date,w.name,ex.name,label,seen[label]);
+        const sig=k+"|"+(s.weight||0)+"|"+(s.reps||0)+"|"+(s.seconds||0);
+        if(processed.has(sig)){dupSets++;continue;}processed.add(sig);
         const found=idx.get(k);
         if(!found){newSets++;if(!existingW.has(w.date+"|"+w.name))newWorkoutKeys.add(w.date+"|"+w.name);}
         else if(sameSet(found.s,s))dupSets++;
@@ -1233,6 +1235,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.9":["Duplicate exercise names blocked, CSV duplicate rows deduped"],
  "v0.21.8":["Auto-backup toggle saved immediately"],
  "v0.21.7":["Exercise search infinite scroll fixed"],
  "v0.21.6":["PINs stored hashed, old PIN required to change, no prefill"],
@@ -1786,6 +1789,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "remove-exercise-pic":readExerciseForm();exerciseDraft.picture="";render();break;
     case "save-exercise":{readExerciseForm();const d=exerciseDraft;
       if(!d.name){toast("Name required");break;}
+      if(state.exercises.some(e=>e.id!==d.id&&e.name.toLowerCase()===d.name.toLowerCase())){toast("Exercise with this name already exists");break;}
       if(d.id){const old=exById(d.id);const oldName=old.name;Object.assign(old,d);
         if(oldName!==d.name){state.workouts.forEach(w=>w.exercises.forEach(ex=>{if(ex.exerciseId===d.id)ex.name=d.name;}));
           if(state.live)state.live.exercises.forEach(ex=>{if(ex.exerciseId===d.id)ex.name=d.name;});}}
