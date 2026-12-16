@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.16.4";
+const APP_VERSION="v0.17.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1166,21 +1166,50 @@ function switchProfile(id){const p=ensureProfiles().find(x=>x.id===id);if(!p)ret
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   state=null;loadState(()=>{ensureProfiles();view={tab:"profile",screen:null,params:{}};render();
     toast("Switched to "+p.name);});}
-function addProfile(){const name=prompt("Profile name (e.g. wife's name)");if(!name)return;
-  let pin=prompt("Set a PIN for "+name.trim()+" (leave empty for no PIN)");if(pin===null)return;pin=pin.trim();
-  const p=ensureProfiles();const id="p"+Date.now();
-  p.push({id,name:name.trim(),pin});setProfiles(p);
+function pinHash(pin){let h=0;const s="gym:"+pin;for(let i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0;}return "h"+(h>>>0).toString(36);}
+async function fetchBackupFor(name){const c=ghCfg();if(!c.token)return null;
+  const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups";
+  const path="backups/"+iconSlug(name)+".json";
+  const r=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path,
+    {headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github.raw+json"}});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error("GitHub "+r.status);
+  return JSON.parse(await r.text());}
+async function addProfile(){const name=prompt("Profile name (e.g. wife's name)");if(!name)return;
+  const clean=name.trim();
+  const p=ensureProfiles();
+  if(p.some(x=>x.name.toLowerCase()===clean.toLowerCase())){toast("Profile already exists on this phone — use Log in");return;}
+  let existing=null;
+  try{existing=await fetchBackupFor(clean);}catch(e){toast("Could not check backups: "+e.message);return;}
+  let pin="",restored=null;
+  if(existing){
+    const entered=prompt("A backup for "+clean+" already exists. Enter its PIN to restore it (cancel = do not create)");
+    if(entered===null){toast("Profile not created");return;}
+    const want=existing.settings&&existing.settings.profilePinHash;
+    if(want&&pinHash(entered.trim())!==want){toast("Wrong PIN — profile not created");return;}
+    pin=entered.trim();restored=existing;
+  }else{
+    pin=prompt("Set a PIN for "+clean+" (leave empty for no PIN)");
+    if(pin===null)return;pin=pin.trim();
+  }
+  const id="p"+Date.now();
+  p.push({id,name:clean,pin});setProfiles(p);
   save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
-  state=seedState();state.workouts=[];state.measurements={};
-  MEASURE_DEFS.forEach(([k])=>state.measurements[k]=[]);
-  state.settings.name=name.trim();state.settings.seededHistoryV2=true;
-  state.settings.mergedLibV1=false;state.settings.benchIconV1=false;
-  migrateState();save();view={tab:"profile",screen:null,params:{}};render();
-  toast("Profile created: "+name.trim()+" — fresh history, exercises + templates kept");}
+  if(restored){state=restored;migrateState();}
+  else{state=seedState();state.workouts=[];state.measurements={};
+    MEASURE_DEFS.forEach(([k])=>state.measurements[k]=[]);
+    state.settings.name=clean;state.settings.seededHistoryV2=true;
+    state.settings.mergedLibV1=false;state.settings.benchIconV1=false;
+    migrateState();}
+  state.settings.profilePinHash=pin?pinHash(pin):"";
+  save();view={tab:"profile",screen:null,params:{}};render();
+  toast(restored?"Profile restored from backup: "+clean:"Profile created: "+clean+" — fresh history, exercises + templates kept");}
 function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id);if(!x)return;
   const pin=prompt("PIN for "+x.name+" (empty removes PIN)",x.pin||"");
-  if(pin===null)return;x.pin=pin.trim();setProfiles(p);render();
+  if(pin===null)return;x.pin=pin.trim();setProfiles(p);
+  if(id===currentProfileId){state.settings.profilePinHash=x.pin?pinHash(x.pin):"";save();}
+  render();
   toast(x.pin?"PIN set for "+x.name:"PIN removed for "+x.name);}
 function profilesHTML(){const p=ensureProfiles();
   return "<h3 class='sec'>Profiles / login</h3>"+
