@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.1";
+const APP_VERSION="v0.23.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.2":["Red rate-limit countdown banner"],
  "v0.23.1":["Check for updates button in Settings"],
  "v0.23.0":["Cache-first loading, update check max once per hour"],
  "v0.22.8":["Offline fallback on server error / rate limit"],
@@ -1286,6 +1287,28 @@ const WHATS_NEW={
  "v0.17.1":["PIN create/change forces immediate backup"],
  "v0.17.0":["Profile guard: existing backup needs its PIN"],
 };
+
+function showRateLimit(seconds){
+  let left=seconds||300;
+  const tick=()=>{
+    const b=$("#banner");if(!b)return;
+    if(left<=0){b.innerHTML="";return;}
+    const m=Math.floor(left/60),s2=left%60;
+    b.innerHTML='<div class="banner" style="background:#8b1a1a;color:#fff">GitHub rate limit reached — updates paused. Try again in '+m+":"+String(s2).padStart(2,"0")+'</div>';
+    left--;setTimeout(tick,1000);
+  };tick();
+}
+async function probeRateLimit(){
+  try{
+    const r=await fetch("sw.js?probe="+Date.now(),{cache:"no-store"});
+    if(r.status===429||r.status===403){
+      const ra=+r.headers.get("retry-after")||300;
+      showRateLimit(ra);return true;
+    }
+  }catch(e){}
+  return false;
+}
+
 function maybeUpdateSplash(){
   let seen=null;try{seen=localStorage.getItem("gymSeenVersion");}catch(e){}
   if(seen===APP_VERSION)return;
@@ -1635,7 +1658,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       else{templateDraft=null;exerciseDraft=null;view={tab:view.tab,screen:null,params:{}};}
       render();break;
     case "modal-back":if(ev.target===el)closeModal();break;
-    case "check-update":{toast("Checking for updates…");
+    case "check-update":{toast("Checking for updates…");probeRateLimit().then(limited=>{if(limited){toast("Rate limited — see banner");return;}
       if("serviceWorker" in navigator){navigator.serviceWorker.getRegistration().then(reg=>{
         if(!reg){toast("No service worker");return;}
         localStorage.setItem("gymLastUpdateCheck",String(Date.now()));
@@ -1643,7 +1666,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
           if(reg.waiting){toast("Update ready — reopening");setTimeout(()=>location.reload(),600);}
           else toast("Up to date ("+APP_VERSION+") — or reopen in a minute");
         }).catch(()=>toast("Update check failed — try later"));
-      });}else toast("Updates not supported here");
+      });}else toast("Updates not supported here");});
       break;}
     case "modal-close":if(window.__splashVersion){try{localStorage.setItem("gymSeenVersion",window.__splashVersion);}catch(e){}window.__splashVersion=null;}closeModal();break;
     case "confirm-yes":{const h=confirmHandler;confirmHandler=null;closeModal();if(h)h();break;}
