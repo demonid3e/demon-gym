@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.19.3";
+const APP_VERSION="v0.19.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -661,7 +661,7 @@ function startWorkout(name,templateId,exerciseList,opts){opts=opts||{};
     startedAt:Date.now(),baseDuration:opts.baseDuration||0,editingId:opts.editingId||null,
     exercises:exerciseList.map(e=>({exerciseId:e.exerciseId,name:e.name,note:e.note||"",group:e.group||"",rest:e.rest,
       sets:e.sets.map(s=>({...blankSet(),...s}))}))};
-  save();view={tab:"workout",screen:"live",params:{}};updateWakeLock();render();maybeUpdateSplash();}
+  save();view={tab:"workout",screen:"live",params:{}};updateWakeLock();render();}
 function startFromTemplate(t){startWorkout(t.name,t.id,t.exercises.map(te=>{const e=exById(te.exerciseId);
   return {exerciseId:te.exerciseId,name:e.name,note:e.note||"",rest:e.rest,sets:Array.from({length:te.sets},blankSet)};}));}
 function liveRestFor(ex){if(!state.settings.restSimple)return state.settings.restDefault;
@@ -1162,6 +1162,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.19.4":["Update splash now shows on app loading"],
  "v0.19.3":["Centre + opens Workout menu instead of starting a workout"],
  "v0.19.2":["Fixed remaining bugged arrows (collapse, calendar, reorder)"],
  "v0.19.1":["Update splash screen showing version and changes"],
@@ -1836,7 +1837,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
     const l=$("#exercise-list");if(l)l.innerHTML=exerciseListHTML();}
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
-if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>render());}
+if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 </script>
 <script>
