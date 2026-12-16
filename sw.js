@@ -1,4 +1,4 @@
-const CACHE="gym-app-v0.22.7";
+const CACHE="gym-app-v0.22.8";
 const ICON_CACHE="gym-icons-v1";
 const ASSETS=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png","./exercises-db.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
@@ -13,7 +13,8 @@ self.addEventListener("fetch",e=>{
       return hit||net;})));
     return;}
   e.respondWith(fetch(e.request).then(res=>{
-    if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}
-    return res;
+    if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return res;}
+    if(e.request.mode==="navigate")return caches.match("./index.html").then(r=>r||res);
+    return caches.match(e.request).then(r=>r||res);
   }).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==="navigate"?caches.match("./index.html"):Response.error()))));
 });
