@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.19.1";
+const APP_VERSION="v0.19.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -650,7 +650,7 @@ function templateEditHTML(params){if(!templateDraft){const t=params.id?state.tem
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>'+(d.id?"Edit":"New")+' template</h1><button class="finishbtn" data-action="save-template">SAVE</button></div><div class="wrap">'+
   '<label class="fl">Name</label><input id="tpl-name" value="'+esc(d.name)+'" placeholder="Template name">'+
   "<h3 class='sec'>Exercises</h3>"+
-  d.exercises.map((te,i)=>{const e=exById(te.exerciseId);return '<div class="card row spread exblock"><button class="dragname" style="text-align:left;flex:1" data-action="open-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'"><b>'+esc(e?e.name:"?")+' ›</b><br><span class="muted">'+te.sets+' sets · tap to look inside</span></button><span class="row"><button class="iconbtn" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'" title="Edit exercise">✎</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1">−</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1">＋</button><button class="iconbtn" data-action="tpl-up" data-i="'+i+'">↑</button><button class="iconbtn" data-action="tpl-remove" data-i="'+i+'">✕</button></span></div>';}).join("")+
+  d.exercises.map((te,i)=>{const e=exById(te.exerciseId);return '<div class="card row spread exblock"><button class="dragname" style="text-align:left;flex:1" data-action="open-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'"><b>'+esc(e?e.name:"?")+' ›</b><br><span class="muted">'+te.sets+' sets · tap to look inside</span></button><span class="row"><button class="iconbtn" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'" title="Edit exercise">✎</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1">−</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1">＋</button><button class="iconbtn" data-action="tpl-up" data-i="'+i+'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button><button class="iconbtn" data-action="tpl-remove" data-i="'+i+'">✕</button></span></div>';}).join("")+
   '<button class="btn secondary" data-action="tpl-add-exercise">+ Add exercise</button>'+
   '<button class="btn" data-action="save-template" style="margin-top:12px">Save template</button>'+
   (d.id?'<button class="btn danger" data-action="delete-template" data-id="'+d.id+'" style="margin-top:14px">Delete template</button>':"")+"</div>";}
@@ -670,7 +670,7 @@ function prevLabel(s,type){if(!s)return "—";if(s.seconds&&!s.reps)return fmtCl
   if(type==="bodyweight")return (s.weight?"+"+dispWeight(s.weight)+" "+weightUnitLabel()+" × ":"")+(s.reps||0)+" reps";
   return dispWeight(s.weight||0)+" "+weightUnitLabel()+" × "+(s.reps||0);}
 function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live workout</div>';
-  let html='<div class="topbar"><button class="iconbtn" data-action="collapse-live">⌄</button>'+
+  let html='<div class="topbar"><button class="iconbtn" data-action="collapse-live"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5 9l7 7 7-7"/></svg></button>'+
    '<button class="iconbtn" data-action="rest-manual" title="Rest timer">⏱</button>'+
    '<h1 style="text-align:center" id="live-elapsed">'+fmtClock(liveElapsed())+'</h1>'+
    '<button class="finishbtn" data-action="finish">FINISH</button></div><div class="wrap">'+
@@ -925,7 +925,7 @@ function calendarHTML(){const now=new Date();if(!calMonth)calMonth={y:now.getFul
   let startDow=(first.getDay()-state.settings.firstWeekday+7)%7;
   const workoutDays=new Set(state.workouts.map(w=>w.date.slice(0,10)));
   const dowNames=[];for(let i=0;i<7;i++)dowNames.push(DAYS[(state.settings.firstWeekday+i)%7].slice(0,2));
-  let html='<div class="card"><div class="row spread"><button class="iconbtn" data-action="cal-prev"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><b>'+MONTHS[calMonth.m]+" "+calMonth.y+'</b><button class="iconbtn" data-action="cal-next">→</button></div><div class="cal">'+
+  let html='<div class="card"><div class="row spread"><button class="iconbtn" data-action="cal-prev"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><b>'+MONTHS[calMonth.m]+" "+calMonth.y+'</b><button class="iconbtn" data-action="cal-next"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button></div><div class="cal">'+
    dowNames.map(d=>'<div class="dow">'+d+"</div>").join("");
   for(let i=0;i<startDow;i++)html+="<div></div>";
   for(let d=1;d<=days;d++){const key=calMonth.y+"-"+pad(calMonth.m+1)+"-"+pad(d);
@@ -1162,6 +1162,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.19.2":["Fixed remaining bugged arrows (collapse, calendar, reorder)"],
  "v0.19.1":["Update splash screen showing version and changes"],
  "v0.19.0":["Update splash screen showing version and changes"],
  "v0.18.3":["Bold SVG back arrows on every screen"],
