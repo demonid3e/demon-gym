@@ -11,6 +11,8 @@ with internet.
 
 ![Profile: body load, muscle groups, streaks](assets/screenshots/profile.svg)
 
+![Live workout](assets/screenshots/workout.svg)
+
 ![Settings, profiles and GitHub backup](assets/screenshots/settings.svg)
 
 ## Features
