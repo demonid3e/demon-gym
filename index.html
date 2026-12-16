@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.0";
+const APP_VERSION="v0.23.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.1":["Check for updates button in Settings"],
  "v0.23.0":["Cache-first loading, update check max once per hour"],
  "v0.22.8":["Offline fallback on server error / rate limit"],
  "v0.22.7":["Bench press icon precedence fixed"],
@@ -1552,7 +1553,8 @@ function settingsHTML(){const s=state.settings;
   '<button class="menuitem" data-action="export-json">Export full backup (JSON, incl. pictures)</button>'+
   '<button class="menuitem" data-action="import-json">Import full backup (JSON)</button>'+
   '<button class="menuitem" data-action="export-measurements">Export measurements data</button>'+
-  '<p class="muted small" style="margin-top:18px">Gym App '+APP_VERSION+' · Health Connect is not available in a web app.</p>'+
+  '<button class="btn secondary" data-action="check-update" style="margin-top:14px">Check for updates</button>'+
+  '<p class="muted small" style="margin-top:18px">Demon Gym '+APP_VERSION+' · auto-checks hourly · Health Connect is not available in a web app.</p>'+
   '<input type="file" id="file-csv" style="display:none"><input type="file" id="file-json" style="display:none">'+
   "</div>";}
 function download(filename,text,type){const a=document.createElement("a");
@@ -1633,6 +1635,16 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       else{templateDraft=null;exerciseDraft=null;view={tab:view.tab,screen:null,params:{}};}
       render();break;
     case "modal-back":if(ev.target===el)closeModal();break;
+    case "check-update":{toast("Checking for updates…");
+      if("serviceWorker" in navigator){navigator.serviceWorker.getRegistration().then(reg=>{
+        if(!reg){toast("No service worker");return;}
+        localStorage.setItem("gymLastUpdateCheck",String(Date.now()));
+        reg.update().then(()=>{
+          if(reg.waiting){toast("Update ready — reopening");setTimeout(()=>location.reload(),600);}
+          else toast("Up to date ("+APP_VERSION+") — or reopen in a minute");
+        }).catch(()=>toast("Update check failed — try later"));
+      });}else toast("Updates not supported here");
+      break;}
     case "modal-close":if(window.__splashVersion){try{localStorage.setItem("gymSeenVersion",window.__splashVersion);}catch(e){}window.__splashVersion=null;}closeModal();break;
     case "confirm-yes":{const h=confirmHandler;confirmHandler=null;closeModal();if(h)h();break;}
     case "start-empty":if(state.live){view.screen="live";render();toast("Workout already in progress");}else startWorkout("Workout",null,[]);break;
