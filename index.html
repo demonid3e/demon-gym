@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.22.2";
+const APP_VERSION="v0.22.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -628,7 +628,7 @@ function beep(){if(!state.settings.restSound)return;try{beepAudio=new Audio(KNOC
 setInterval(()=>{if(!state)return;const el=$("#live-elapsed");if(el&&state.live)el.textContent=fmtClock(liveElapsed());
   const me=$("#mini-elapsed");if(me&&state.live)me.textContent=fmtClock(liveElapsed());
   if(restTimer&&!restTimer.paused){const r=restRemaining();const rt=$("#rest-t");if(rt)rt.textContent=fmtClock(r);
-    if(r<=0){stopRest();beep();if(state.settings.restVibrate&&navigator.vibrate)navigator.vibrate([300,120,300]);toast("Rest finished");}}},250);
+    if(r<=0){stopRest();beep();if(state.settings.restVibrate&&navigator.vibrate)navigator.vibrate([200,80,200]);toast("Rest finished");}}},250);
 let wakeLock=null;
 async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");}
   else if(wakeLock){await wakeLock.release();wakeLock=null;}}catch(e){}}
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.22.3":["Vibration synced to knocks: brr brr"],
  "v0.22.2":["Two knocks louder, clean second knock"],
  "v0.22.1":["Rest timer ends with two knocks"],
  "v0.22.0":["Historical bodyweight: past workouts keep weight from their date"],
