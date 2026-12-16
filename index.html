@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.2";
+const APP_VERSION="v0.23.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.3":["Rate-limit countdown uses largest estimate 15:00"],
  "v0.23.2":["Red rate-limit countdown banner"],
  "v0.23.1":["Check for updates button in Settings"],
  "v0.23.0":["Cache-first loading, update check max once per hour"],
@@ -1289,12 +1290,12 @@ const WHATS_NEW={
 };
 
 function showRateLimit(seconds){
-  let left=seconds||300;
+  let left=seconds||900;
   const tick=()=>{
     const b=$("#banner");if(!b)return;
     if(left<=0){b.innerHTML="";return;}
     const m=Math.floor(left/60),s2=left%60;
-    b.innerHTML='<div class="banner" style="background:#8b1a1a;color:#fff">GitHub rate limit reached — updates paused. Try again in '+m+":"+String(s2).padStart(2,"0")+'</div>';
+    b.innerHTML='<div class="banner" style="background:#8b1a1a;color:#fff">GitHub rate limit reached — updates paused. Wait up to '+m+":"+String(s2).padStart(2,"0")+'</div>';
     left--;setTimeout(tick,1000);
   };tick();
 }
@@ -1302,7 +1303,7 @@ async function probeRateLimit(){
   try{
     const r=await fetch("sw.js?probe="+Date.now(),{cache:"no-store"});
     if(r.status===429||r.status===403){
-      const ra=+r.headers.get("retry-after")||300;
+      const ra=+r.headers.get("retry-after")||900;
       showRateLimit(ra);return true;
     }
   }catch(e){}
