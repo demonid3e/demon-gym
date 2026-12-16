@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.17.0";
+const APP_VERSION="v0.17.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1203,12 +1203,13 @@ async function addProfile(){const name=prompt("Profile name (e.g. wife's name)")
     state.settings.mergedLibV1=false;state.settings.benchIconV1=false;
     migrateState();}
   state.settings.profilePinHash=pin?pinHash(pin):"";
-  save();view={tab:"profile",screen:null,params:{}};render();
+  save();ghBackup(true); /* force backup so PIN hash lands in repo now */
+  view={tab:"profile",screen:null,params:{}};render();
   toast(restored?"Profile restored from backup: "+clean:"Profile created: "+clean+" — fresh history, exercises + templates kept");}
 function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id);if(!x)return;
   const pin=prompt("PIN for "+x.name+" (empty removes PIN)",x.pin||"");
   if(pin===null)return;x.pin=pin.trim();setProfiles(p);
-  if(id===currentProfileId){state.settings.profilePinHash=x.pin?pinHash(x.pin):"";save();}
+  if(id===currentProfileId){state.settings.profilePinHash=x.pin?pinHash(x.pin):"";save();ghBackup(true);}
   render();
   toast(x.pin?"PIN set for "+x.name:"PIN removed for "+x.name);}
 function profilesHTML(){const p=ensureProfiles();
