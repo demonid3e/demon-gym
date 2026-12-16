@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.17.1";
+const APP_VERSION="v0.17.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1272,10 +1272,11 @@ async function ghRestore(){const c=ghCfg();
 function ghBackupHTML(){const c=ghCfg();
   return "<h3 class='sec'>GitHub backup</h3>"+
    "<label class='fl'>GitHub token (fine-grained, gym-app repo, Contents read/write)</label>"+
-   "<input id='gh-token' type='password' placeholder='github_pat_...' value='"+esc(c.token||"")+"'>"+
+   "<input id='gh-token' type='password' readonly autocomplete='off' oncopy='return false' oncut='return false' oncontextmenu='return false' style='user-select:none;-webkit-user-select:none' placeholder='github_pat_...' value='"+esc(c.token||"")+"'>"+
    "<label class='fl'>Owner / repo</label><div style='display:flex;gap:8px'>"+
-   "<input id='gh-owner' value='"+esc(c.owner||"demonid3e")+"' style='flex:1'>"+
-   "<input id='gh-repo' value='"+esc(c.repo||"gym-app-backups")+"' style='flex:1'></div>"+
+   "<input id='gh-owner' readonly value='"+esc(c.owner||"demonid3e")+"' style='flex:1'>"+
+   "<input id='gh-repo' readonly value='"+esc(c.repo||"gym-app-backups")+"' style='flex:1'></div>"+
+   '<button class="btn secondary" data-action="gh-unlock" style="margin-top:8px">🔒 Unlock to edit token / repo</button>'+
    '<div class="switchrow"><span>Auto-backup after changes<br><span class="sub">uploads '+esc(ghPath())+' once a day, first change of the day</span></span>'+
    '<input type="checkbox" class="sw" id="gh-auto" '+(c.auto?"checked":"")+'></div>'+
    '<div style="display:flex;gap:8px;margin-top:10px">'+
@@ -1284,6 +1285,14 @@ function ghBackupHTML(){const c=ghCfg();
    '<p class="muted small">'+(c.last?"Last backup: "+esc(c.last.replace("T"," ").slice(0,16))+" UTC. ":"No backup yet. ")+
    (c.lastErr?"Last error: "+esc(c.lastErr)+". ":"")+
    'Token is stored only on this phone. Every backup is a GitHub commit, so old versions stay restorable.</p>';}
+function ghUnlock(){const p=ensureProfiles().find(x=>x.id===currentProfileId);
+  if(p&&p.pin){const entered=prompt("Enter your PIN to edit backup settings");
+    if(entered===null)return;
+    if(entered.trim()!==p.pin){toast("Wrong PIN");return;}}
+  ["gh-token","gh-owner","gh-repo"].forEach(id=>{const el=document.getElementById(id);
+    if(el){el.readOnly=false;el.style.userSelect="text";}});
+  const t=document.getElementById("gh-token");if(t)t.focus();
+  toast("Unlocked — Save + Backup now to lock again");}
 function ghSaveCfgFromUI(){const c=ghCfg();
   const t=document.getElementById("gh-token"),o=document.getElementById("gh-owner"),
         r=document.getElementById("gh-repo"),a=document.getElementById("gh-auto");
@@ -1604,6 +1613,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "switch-profile":switchProfile(id);break;
     case "add-profile":addProfile();break;
     case "set-pin":setProfilePin(id);break;
+    case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
     case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
