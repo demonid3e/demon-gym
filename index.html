@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.6";
+const APP_VERSION="v0.21.7";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -639,6 +639,14 @@ window.addEventListener("popstate",()=>{
   if(prev){suppressHist=true;view=prev;lastViewKey="";render();}
 });
 
+let __sentinelOb=null;
+function attachSentinel(){const sen=document.getElementById("ex-sentinel");
+  if(__sentinelOb){__sentinelOb.disconnect();__sentinelOb=null;}
+  if(sen&&window.IntersectionObserver){__sentinelOb=new IntersectionObserver(en=>{
+    if(en[0].isIntersecting){exLimit+=30;
+      const c=document.getElementById("exercise-list");if(c)c.innerHTML=exerciseListHTML();
+      attachSentinel();}},{rootMargin:"400px"});
+    __sentinelOb.observe(sen);}}
 function render(){trackView();applyTheme();chartRegistry={};let html="";
   if(view.screen==="live")html=liveHTML();
   else if(view.screen==="template")html=templateDetailHTML(view.params.id);
@@ -651,12 +659,7 @@ function render(){trackView();applyTheme();chartRegistry={};let html="";
   else if(view.screen==="records-history")html=recordsHistoryHTML(view.params.name);
   else html={profile:profileHTML,history:historyHTML,workout:workoutTabHTML,exercises:exercisesHTML,measure:measureHTML}[view.tab]();
   $("#app").innerHTML=html+liveBarHTML()+navHTML();
-  const sen=document.getElementById("ex-sentinel");
-  if(sen&&window.IntersectionObserver){const ob=new IntersectionObserver(en=>{
-    if(en[0].isIntersecting){ob.disconnect();exLimit+=30;
-      const c=document.getElementById("exercise-list");if(c)c.innerHTML=exerciseListHTML();
-      const s2=document.getElementById("ex-sentinel");if(s2)ob.observe(s2);}},{rootMargin:"400px"});
-    ob.observe(sen);}renderBanner();renderOverlay();drawCharts();}
+  attachSentinel();renderBanner();renderOverlay();drawCharts();}
 function renderOverlay(){const o=$("#overlay");if(!o)return;
   o.innerHTML=(modal?'<div class="modalback'+(modalFull?" full":"")+(modalCenter?" center":"")+'" data-action="modal-back"><div class="modal'+(modalFull?" full":"")+'">'+modal+"</div></div>":"")+restBarHTML();}
 function openModal(html,full,center){setTimeout(fitDiagrams,30);modal=html;modalFull=!!full;modalCenter=!!center;renderOverlay();}
@@ -1230,6 +1233,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.7":["Exercise search infinite scroll fixed"],
  "v0.21.6":["PINs stored hashed, old PIN required to change, no prefill"],
  "v0.21.5":["Records exclude warmup sets"],
  "v0.21.4":["Records/charts exclude warmups, duplicate exercise blocks merged"],
@@ -1956,7 +1960,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
   if(el.id==="history-search"){historyQuery=el.value;
     const l=$("#history-list");if(l)l.innerHTML=historyListHTML();}
   if(el.id==="exercise-search"){exerciseQuery=el.value;exLimit=30;
-    const l=$("#exercise-list");if(l)l.innerHTML=exerciseListHTML();}
+    const l=$("#exercise-list");if(l){l.innerHTML=exerciseListHTML();attachSentinel();}}
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();maybeUpdateSplash();});}
