@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.19.4";
+const APP_VERSION="v0.20.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -484,15 +484,49 @@ function migrateState(){if(!state.settings)state.settings=defaultSettings();
     state.settings.mergedLibV1=true;changed=true;}
   return changed;}
 function loadState(done){done=done||(()=>{});
-  let raw=null;try{raw=localStorage.getItem(profileKey());}catch(e){}
-  if(raw){try{state=JSON.parse(raw);const changed=migrateState();if(changed)save();done();return;}
-    catch(e){saveError="Saved data could not be read: "+e.message;}}
-  idbGet(profileKey()).then(data=>{
-    if(data){state=typeof data==="string"?JSON.parse(data):data;storageMode="idb";
-      const changed=migrateState();if(changed)save();done();}
-    else{state=seedState();save();done();}
-  }).catch(()=>{state=seedState();save();done();});}
-function save(){try{ghSchedule();}catch(e){}const json=JSON.stringify(state);
+  const key=profileKey();
+  let rawLocal=null;try{rawLocal=localStorage.getItem(key);}catch(e){}
+  idbGet(key).then(data=>{
+    const rawIdb=data?(typeof data==="string"?data:JSON.stringify(data)):null;
+    const candidates=[];
+    if(rawLocal)candidates.push({raw:rawLocal,mode:"local"});
+    if(rawIdb)candidates.push({raw:rawIdb,mode:"idb"});
+    if(!candidates.length){state=seedState();save();done();return;}
+    /* newest save wins */
+    candidates.forEach(c=>{try{c.at=JSON.parse(c.raw)._savedAt||0;}catch(e){c.at=-1;}});
+    candidates.sort((a,b)=>b.at-a.at);
+    const pick=candidates[0];
+    try{
+      /* pre-migrate safety copy, cleared after successful load+save */
+      try{localStorage.setItem(key+":pre-migrate",pick.raw);}catch(e){}
+      state=JSON.parse(pick.raw);storageMode=pick.mode;
+      const changed=migrateState();
+      if(changed)save();
+      try{localStorage.removeItem(key+":pre-migrate");}catch(e){}
+      done();
+    }catch(e){
+      /* NEVER seed-overwrite existing data. Keep raw, offer recovery. */
+      window.__recoveryRaw=pick.raw;
+      state=seedState();
+      saveError="Saved data could not be read ("+e.message+"). Your original data is preserved on this device — use Restore from cloud backup, or export the raw data first.";
+      done();renderBanner();
+      setTimeout(()=>{try{modalCenter('<div style="text-align:center;padding:8px 4px">'+
+        '<h2 style="margin:8px 0">Data recovery</h2>'+
+        '<p class="muted">Your saved data could not be read after the update. It has NOT been overwritten.</p>'+
+        '<button class="btn" data-action="gh-restore" style="width:100%;margin:8px 0">Restore from cloud backup</button>'+
+        '<button class="btn secondary" data-action="export-raw" style="width:100%;margin:8px 0">Export raw data file</button>'+
+        '<button class="btn secondary" data-action="close-modal" style="width:100%">Continue with empty app</button></div>');}catch(_){}},300);
+    }
+  }).catch(()=>{
+    if(rawLocal){
+      try{state=JSON.parse(rawLocal);const changed=migrateState();if(changed)save();done();return;}
+      catch(e){window.__recoveryRaw=rawLocal;state=seedState();
+        saveError="Saved data could not be read ("+e.message+"). Original preserved — restore from cloud backup.";
+        done();renderBanner();return;}
+    }
+    state=seedState();save();done();
+  });}
+function save(){if(window.__recoveryRaw)return;try{ghSchedule();}catch(e){}state._savedAt=Date.now();const json=JSON.stringify(state);
   try{localStorage.setItem(profileKey(),json);storageMode="local";
     if(saveError){saveError="";renderBanner();}return;}
   catch(e){/* fall through to IndexedDB */}
@@ -1162,6 +1196,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.20.0":["Data safety fix: updates can never overwrite saved data","Recovery screen if saved data cannot be read","Newest copy wins between device stores"],
  "v0.19.4":["Update splash now shows on app loading"],
  "v0.19.3":["Centre + opens Workout menu instead of starting a workout"],
  "v0.19.2":["Fixed remaining bugged arrows (collapse, calendar, reorder)"],
@@ -1179,7 +1214,7 @@ function maybeUpdateSplash(){
   let seen=null;try{seen=localStorage.getItem("gymSeenVersion");}catch(e){}
   if(seen===APP_VERSION)return;
   try{localStorage.setItem("gymSeenVersion",APP_VERSION);}catch(e){}
-  if(!seen&&!(state&&state.workouts&&state.workouts.length))return; /* first install: no splash */
+  if(!seen&&!(state&&state.workouts&&state.workouts.length)&&!ghCfg().token)return; /* first install: no splash */
   const items=WHATS_NEW[APP_VERSION]||["Improvements and fixes"];
   modalCenter('<div style="text-align:center;padding:8px 4px">'+
     '<div style="font-size:44px">🏋️</div>'+
@@ -1684,7 +1719,8 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       toast(id==="local"?"Local backup only — data stays on this phone":"Cloud backup via GitHub");break;}
     case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
-    case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
+    case "gh-restore":ghSaveCfgFromUI();window.__recoveryRaw=null;ghRestore();break;
+    case "export-raw":download("gym-app-raw-recovery.json",window.__recoveryRaw||"{}","application/json");break;
     case "change-avatar":document.getElementById("avatar-file").click();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
     case "add-dashboard-card":openPicker("dashboard");break;
