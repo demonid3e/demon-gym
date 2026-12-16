@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.7";
+const APP_VERSION="v0.21.8";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1233,6 +1233,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.8":["Auto-backup toggle saved immediately"],
  "v0.21.7":["Exercise search infinite scroll fixed"],
  "v0.21.6":["PINs stored hashed, old PIN required to change, no prefill"],
  "v0.21.5":["Records exclude warmup sets"],
@@ -1864,7 +1865,7 @@ function readExerciseForm(){if(!exerciseDraft)return;
   exerciseDraft.rest=num($("#ex-rest").value)||120;exerciseDraft.note=$("#ex-note").value;
   exerciseDraft.bar=$("#ex-bar").value;exerciseDraft.dbPair=$("#ex-dbpair").checked;exerciseDraft.useTimer=$("#ex-usetimer").checked;
   exerciseDraft.instructions=$("#ex-instructions").value;exerciseDraft.archived=$("#ex-archived").checked;}
-if(typeof document!=="undefined")document.addEventListener("change",ev=>{const el=ev.target;
+if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="gh-auto"){const c=ghCfg();c.auto=ev.target.checked;ghSetCfg(c);toast(c.auto?"Auto-backup on":"Auto-backup off");return;}const el=ev.target;
   if(el.id==="avatar-file"&&el.files[0]){const file=el.files[0];
     if(file.type==="image/gif"){if(file.size>600000)toast("GIF over 600 KB — may fill storage");
       const r=new FileReader();r.onload=()=>{state.settings.avatar=r.result;save();render();toast("Profile picture updated");};r.readAsDataURL(file);}
