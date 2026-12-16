@@ -217,6 +217,7 @@ body.dragging{overflow:hidden;touch-action:none}
 .profilehead .pstats{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .profilehead .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);
  padding:4px 10px;border-radius:999px;font-size:13px}
+.topbar .iconbtn{font-weight:900;-webkit-text-stroke:2.5px currentColor;text-shadow:0 0 1px currentColor}
 </style>
 </head>
 <body>
@@ -226,7 +227,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.18.1";
+const APP_VERSION="v0.18.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
