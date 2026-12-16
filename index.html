@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.20.1";
+const APP_VERSION="v0.20.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -503,19 +503,19 @@ function loadState(done){done=done||(()=>{});
       const changed=migrateState();
       if(changed)save();
       try{localStorage.removeItem(key+":pre-migrate");}catch(e){}
-      done();
+      try{done();}catch(uiErr){console.error(uiErr);}
     }catch(e){
       /* NEVER seed-overwrite existing data. Keep raw, offer recovery. */
       window.__recoveryRaw=pick.raw;
       state=seedState();
       saveError="Saved data could not be read ("+e.message+"). Your original data is preserved on this device — use Restore from cloud backup, or export the raw data first.";
       done();renderBanner();
-      setTimeout(()=>{try{modalCenter('<div style="text-align:center;padding:8px 4px">'+
+      setTimeout(()=>{try{openModal('<div style="text-align:center;padding:8px 4px">'+
         '<h2 style="margin:8px 0">Data recovery</h2>'+
         '<p class="muted">Your saved data could not be read after the update. It has NOT been overwritten.</p>'+
         '<button class="btn" data-action="gh-restore" style="width:100%;margin:8px 0">Restore from cloud backup</button>'+
         '<button class="btn secondary" data-action="export-raw" style="width:100%;margin:8px 0">Export raw data file</button>'+
-        '<button class="btn secondary" data-action="close-modal" style="width:100%">Continue with empty app</button></div>');}catch(_){}},300);
+        '<button class="btn secondary" data-action="modal-close" style="width:100%">Continue with empty app</button></div>',false,true);}catch(_){}},300);
     }
   }).catch(()=>{
     if(rawLocal){
@@ -1196,6 +1196,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.20.2":["Fixed splash/recovery dialog error","UI errors can no longer be mistaken for corrupt data"],
  "v0.20.1":["Help section in Settings: profile, token, import, backup steps"],
  "v0.20.0":["Data safety fix: updates can never overwrite saved data","Recovery screen if saved data cannot be read","Newest copy wins between device stores"],
  "v0.19.4":["Update splash now shows on app loading"],
@@ -1217,13 +1218,13 @@ function maybeUpdateSplash(){
   try{localStorage.setItem("gymSeenVersion",APP_VERSION);}catch(e){}
   if(!seen&&!(state&&state.workouts&&state.workouts.length)&&!ghCfg().token)return; /* first install: no splash */
   const items=WHATS_NEW[APP_VERSION]||["Improvements and fixes"];
-  modalCenter('<div style="text-align:center;padding:8px 4px">'+
+  openModal('<div style="text-align:center;padding:8px 4px">'+
     '<div style="font-size:44px">🏋️</div>'+
     '<h2 style="margin:8px 0 2px">App updated</h2>'+
     '<div class="muted" style="margin-bottom:14px">'+APP_VERSION+'</div>'+
     '<div style="text-align:left;margin:0 auto 18px;max-width:300px">'+
     items.map(x=>'<div style="padding:6px 0">• '+esc(x)+'</div>').join("")+'</div>'+
-    '<button class="btn" data-action="close-modal" style="width:100%">OK</button></div>');
+    '<button class="btn" data-action="modal-close" style="width:100%">OK</button></div>',false,true);
 }
 
 function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class="iconbtn" data-action="open-settings">⚙</button></div><div class="wrap">'+
