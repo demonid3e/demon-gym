@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.4";
+const APP_VERSION="v0.21.5";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1067,7 +1067,7 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
     const vol=ex=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,state.settings.bodyweight),0);
     html+=[["Best set (est. 1RM)",mk(best1)],["Best set (max weight)",mk(maxW)],["Total volume (kg)",mk(vol)]]
       .map(([t,pts],i)=>'<div class="card"><b>'+t+"</b>"+chartCanvas("exchart"+i,pts)+"</div>").join("");}
-  else{const allSets=sessions.flatMap(({w,ex})=>ex.sets.map(s=>({s,date:w.date})));
+  else{const allSets=sessions.flatMap(({w,ex})=>ex.sets.filter(s=>s.type!=="warmup").map(s=>({s,date:w.date})));
     const load=s=>e.type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0);
     const est=Math.max(0,...allSets.filter(x=>x.s.reps).map(x=>est1RM(load(x.s),x.s.reps,state.settings.xrmFormula)));
     const maxVol=Math.max(0,...sessions.map(({ex})=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,state.settings.bodyweight),0)));
@@ -1230,6 +1230,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.5":["Records exclude warmup sets"],
  "v0.21.4":["Records/charts exclude warmups, duplicate exercise blocks merged"],
  "v0.21.3":["Editing old workout keeps original duration, no template prompt"],
  "v0.21.2":["Light theme readable"],
