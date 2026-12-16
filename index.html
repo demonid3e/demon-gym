@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.5";
+const APP_VERSION="v0.21.6";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1230,6 +1230,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.6":["PINs stored hashed, old PIN required to change, no prefill"],
  "v0.21.5":["Records exclude warmup sets"],
  "v0.21.4":["Records/charts exclude warmups, duplicate exercise blocks merged"],
  "v0.21.3":["Editing old workout keeps original duration, no template prompt"],
@@ -1286,16 +1287,29 @@ function getProfiles(){try{return JSON.parse(localStorage.getItem("gymProfiles")
 function setProfiles(p){try{localStorage.setItem("gymProfiles",JSON.stringify(p));}catch(e){}}
 let currentProfileId=(()=>{try{return localStorage.getItem("gymCurrentProfile")||"main";}catch(e){return "main";}})();
 function profileKey(){return currentProfileId==="main"?"gymAppV1":"gymAppV1:"+currentProfileId;}
-function ensureProfiles(){let p=getProfiles();
+function ensureProfiles(){migrateProfilePins();let p=getProfiles();
   if(!p||!p.length){p=[{id:"main",name:(state&&state.settings&&state.settings.name)||"Demon",pin:""}];setProfiles(p);}
   return p;}
 const __unlockedProfiles=new Set();
 function switchProfile(id){const p=ensureProfiles().find(x=>x.id===id);if(!p)return;
-  if(p.pin&&!__unlockedProfiles.has(id)){const entered=prompt("PIN for "+p.name);if(entered!==p.pin){toast("Wrong PIN");return;}__unlockedProfiles.add(id);}
+  if(profilePinHashOf(p)&&!__unlockedProfiles.has(id)){const entered=prompt("PIN for "+p.name);if(!verifyProfilePin(p,entered)){toast("Wrong PIN");return;}__unlockedProfiles.add(id);}
   save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   state=null;loadState(()=>{ensureProfiles();view={tab:"profile",screen:null,params:{}};render();
     toast("Switched to "+p.name);});}
+
+function profilePinHashOf(p){return p?(p.pinHash||""):"";}
+function verifyProfilePin(p,entered){
+  if(!p||entered===null||entered===undefined)return false;
+  const e=String(entered).trim();
+  if(p.pinHash)return pinHash(e)===p.pinHash;
+  if(p.pin)return e===p.pin; /* legacy plaintext, migrated on load */
+  return true;
+}
+function migrateProfilePins(){const p=getProfiles();if(!p)return;let changed=false;
+  p.forEach(x=>{if(x.pin){x.pinHash=pinHash(x.pin);delete x.pin;changed=true;}});
+  if(changed)setProfiles(p);}
+
 function pinHash(pin){let h=0;const s="gym:"+pin;for(let i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0;}return "h"+(h>>>0).toString(36);}
 async function fetchBackupFor(name){const c=ghCfg();if(!c.token)return null;
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups";
@@ -1337,11 +1351,14 @@ async function addProfile(){const name=prompt("Profile name (e.g. wife's name)")
   view={tab:"profile",screen:null,params:{}};render();
   toast(restored?"Profile restored from backup: "+clean:"Profile created: "+clean+" — fresh history, exercises + templates kept");}
 function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id);if(!x)return;
-  const pin=prompt("PIN for "+x.name+" (empty removes PIN)",x.pin||"");
-  if(pin===null)return;x.pin=pin.trim();setProfiles(p);
-  if(id===currentProfileId){state.settings.profilePinHash=x.pin?pinHash(x.pin):"";save();ghBackup(true);}
+  if(profilePinHashOf(x)){const old=prompt("Enter current PIN for "+x.name);
+    if(old===null)return;if(!verifyProfilePin(x,old)){toast("Wrong PIN");return;}}
+  const pin=prompt("New PIN for "+x.name+" (empty removes PIN)");
+  if(pin===null)return;const clean=pin.trim();
+  x.pinHash=clean?pinHash(clean):"";delete x.pin;setProfiles(p);
+  if(id===currentProfileId){state.settings.profilePinHash=x.pinHash;save();ghBackup(true);}
   render();
-  toast(x.pin?"PIN set for "+x.name:"PIN removed for "+x.name);}
+  toast(clean?"PIN set for "+x.name:"PIN removed for "+x.name);}
 function profilesHTML(){const p=ensureProfiles();
   return "<h3 class='sec'>Profiles / login</h3>"+
    p.map(x=>'<div class="kv"><span>'+(x.id===currentProfileId?"● ":"○ ")+esc(x.name)+(x.pin?" 🔒":"")+'</span>'+
@@ -1435,9 +1452,9 @@ function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
    (c.lastErr?"Last error: "+esc(c.lastErr)+". ":"")+
    'Token is stored only on this phone. Every backup is a GitHub commit, so old versions stay restorable.</p>';}
 function ghUnlock(){const p=ensureProfiles().find(x=>x.id===currentProfileId);
-  if(p&&p.pin){const entered=prompt("Enter your PIN to edit backup settings");
+  if(p&&profilePinHashOf(p)){const entered=prompt("Enter your PIN to edit backup settings");
     if(entered===null)return;
-    if(entered.trim()!==p.pin){toast("Wrong PIN");return;}}
+    if(!verifyProfilePin(p,entered)){toast("Wrong PIN");return;}}
   ["gh-token","gh-owner","gh-repo"].forEach(id=>{const el=document.getElementById(id);
     if(el){el.readOnly=false;el.style.userSelect="text";}});
   const t=document.getElementById("gh-token");if(t)t.focus();
