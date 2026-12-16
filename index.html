@@ -201,6 +201,22 @@ h2.big{background:linear-gradient(90deg,#fff,#b9c6ff);-webkit-background-clip:te
 .dragname{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.dragging{overflow:hidden;touch-action:none}
 .topbar .iconbtn{font-size:30px;padding:8px 14px;min-width:52px;min-height:52px;color:var(--text)}
+
+.profilehead{display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;margin-bottom:14px;
+ background:linear-gradient(135deg,rgba(61,91,255,.35),rgba(123,47,247,.35));
+ border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(10px)}
+.profilehead .avatarwrap{position:relative;flex:none;width:76px;height:76px}
+.profilehead .avatar{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ font-size:34px;font-weight:800;color:#fff;overflow:hidden;
+ background:linear-gradient(135deg,#3d5bff,#7b2ff7);border:2px solid rgba(255,255,255,.35)}
+.profilehead .avatar img{width:100%;height:100%;object-fit:cover}
+.profilehead .avatarbadge{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;
+ background:#3d5bff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;
+ border:2px solid #141b4d;cursor:pointer}
+.profilehead .pname{font-size:24px;font-weight:800;line-height:1.1}
+.profilehead .pstats{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.profilehead .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);
+ padding:4px 10px;border-radius:999px;font-size:13px}
 </style>
 </head>
 <body>
@@ -210,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.18.0";
+const APP_VERSION="v0.18.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1144,7 +1160,13 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
    '<div class="muted small">Last 26 weeks · brighter = heavier day · tap a square for date/load</div></div>';}
 
 function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class="iconbtn" data-action="open-settings">⚙</button></div><div class="wrap">'+
-  '<div class="row"><span class="avatar">'+esc(state.settings.name.charAt(0))+'</span><span><b style="font-size:20px">'+esc(state.settings.name)+'</b><br><span class="muted">'+state.workouts.length+' workouts</span></span></div>'+
+  '<div class="profilehead"><span class="avatarwrap"><span class="avatar">'+
+    (state.settings.avatar?'<img src="'+state.settings.avatar+'" alt="">':esc(state.settings.name.charAt(0)))+
+    '</span><button class="avatarbadge" data-action="change-avatar" title="Change profile picture">✎</button></span>'+
+    '<span><div class="pname">'+esc(state.settings.name)+'</div>'+
+    '<div class="pstats"><span class="chip">'+state.workouts.length+' workouts</span>'+
+    '<span class="chip">'+state.exercises.filter(e=>!e.archived).length+' exercises</span></div></span></div>'+
+    '<input type="file" id="avatar-file" accept="image/*" style="display:none">'+
   bodyLoadCardHTML()+streakCardHTML()+'<div class="row spread"><h3 class="sec">Dashboard</h3><button class="iconbtn blue" data-action="add-dashboard-card">＋</button></div>'+
   state.settings.dashboard.map((c,i)=>'<div class="card"><div class="row spread"><span><b style="font-size:18px">'+esc(c.exercise)+'</b><br><span class="muted small">'+METRIC_LABEL[c.metric]+'</span></span><button class="dots" style="position:static" data-action="remove-dashboard-card" data-i="'+i+'">•••</button></div>'+
     chartCanvas("dash"+i,dashboardPoints(c),{trend:true})+"</div>").join("")+"</div>";}
@@ -1632,6 +1654,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
     case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
+    case "change-avatar":document.getElementById("avatar-file").click();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
     case "add-dashboard-card":openPicker("dashboard");break;
     case "dashboard-metric":state.settings.dashboard.push({exercise:el.dataset.name,metric:el.dataset.metric});save();closeModal();render();break;
@@ -1685,6 +1708,16 @@ function readExerciseForm(){if(!exerciseDraft)return;
   exerciseDraft.bar=$("#ex-bar").value;exerciseDraft.dbPair=$("#ex-dbpair").checked;exerciseDraft.useTimer=$("#ex-usetimer").checked;
   exerciseDraft.instructions=$("#ex-instructions").value;exerciseDraft.archived=$("#ex-archived").checked;}
 if(typeof document!=="undefined")document.addEventListener("change",ev=>{const el=ev.target;
+  if(el.id==="avatar-file"&&el.files[0]){const file=el.files[0];
+    if(file.type==="image/gif"){if(file.size>600000)toast("GIF over 600 KB — may fill storage");
+      const r=new FileReader();r.onload=()=>{state.settings.avatar=r.result;save();render();toast("Profile picture updated");};r.readAsDataURL(file);}
+    else{const img=new Image();img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=256;
+      const x=c.getContext("2d");const m=Math.min(img.width,img.height);
+      x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);
+      state.settings.avatar=c.toDataURL("image/png");save();render();toast("Profile picture updated");};
+      img.src=URL.createObjectURL(file);}
+    return;}
+
   if(el.dataset&&el.dataset.setEi!=null&&state.live){const ex=state.live.exercises[+el.dataset.setEi];
     const si=+el.dataset.setSi,s=ex.sets[si],field=el.dataset.field;
     if(field==="weight")s.weight=parseWeightInput(el.value);

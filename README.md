@@ -9,6 +9,8 @@ Open it on your phone and choose "Add to Home screen" / "Install app".
 It works fully offline after the first load and updates itself when opened
 with internet.
 
+![Profile: body load, muscle groups, streaks](assets/screenshots/profile.svg)
+
 ![Settings, profiles and GitHub backup](assets/screenshots/settings.svg)
 
 ## Features
