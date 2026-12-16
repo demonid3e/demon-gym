@@ -1,4 +1,4 @@
-const CACHE="gym-app-v0.22.8";
+const CACHE="gym-app-v0.23.0";
 const ICON_CACHE="gym-icons-v1";
 const ASSETS=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png","./exercises-db.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
@@ -6,15 +6,19 @@ self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promis
 self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET")return;
   const url=new URL(e.request.url);
-  if(url.origin!==self.location.origin)return; /* never cache API/authenticated requests */
+  if(url.origin!==self.location.origin)return;
   if(url.pathname.includes("/assets/icons/")){
     e.respondWith(caches.open(ICON_CACHE).then(c=>c.match(e.request).then(hit=>{
       const net=fetch(e.request).then(res=>{if(res.ok)c.put(e.request,res.clone());return res;}).catch(()=>hit);
       return hit||net;})));
     return;}
-  e.respondWith(fetch(e.request).then(res=>{
-    if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return res;}
-    if(e.request.mode==="navigate")return caches.match("./index.html").then(r=>r||res);
-    return caches.match(e.request).then(r=>r||res);
-  }).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==="navigate"?caches.match("./index.html"):Response.error()))));
+  /* cache-first: instant load, background refresh for next open */
+  e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true}).then(hit=>{
+    const net=fetch(e.request).then(res=>{
+      if(res.ok)c.put(e.request,res.clone());
+      return res;
+    }).catch(()=>hit);
+    if(hit){e.waitUntil(net.catch(()=>{}));return hit;}
+    return net.then(res=>res&&res.ok?res:(e.request.mode==="navigate"?caches.match("./index.html").then(r=>r||res):res));
+  })));
 });
