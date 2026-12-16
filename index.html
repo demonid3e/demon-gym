@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.3";
+const APP_VERSION="v0.21.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1037,7 +1037,8 @@ function exercisesHTML(){
    '<div class="switchrow"><span>Show archived</span><input type="checkbox" class="sw" id="show-archived" '+(showArchived?"checked":"")+'></div>'+
    '<div id="exercise-list">'+exerciseListHTML()+'</div></div>';}
 function exerciseSessions(name){return [...state.workouts].sort((a,b)=>a.date<b.date?1:-1)
-  .map(w=>({w,ex:w.exercises.find(e=>e.name===name)})).filter(x=>x.ex);}
+  .map(w=>{const blocks=w.exercises.filter(e=>e.name===name);if(!blocks.length)return null;
+    return {w,ex:{...blocks[0],sets:blocks.flatMap(b=>b.sets)}};}).filter(Boolean);}
 function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '<div class="wrap">Exercise not found</div>';
   const tab=params.tab||"about";const sessions=exerciseSessions(e.name);
   let html='<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>'+esc(e.name)+'</h1><button class="iconbtn" data-action="exercise-menu" data-name="'+esc(e.name)+'">⋮</button></div>'+
@@ -1134,9 +1135,9 @@ function measureDetailHTML(key){const def=MEASURE_DEFS.find(d=>d[0]===key);const
 function dashboardPoints(card){const sessions=exerciseSessions(card.exercise).reverse().filter(({w})=>withinChartMonths(w.date));const e=exByName(card.exercise);const type=e?e.type:"weighted";
   return sessions.map(({w,ex})=>{let y=0;
     if(card.metric==="volume")y=ex.sets.reduce((a,s)=>a+setVolume(s,type,state.settings.bodyweight),0);
-    else if(card.metric==="maxweight")y=Math.max(0,...ex.sets.map(s=>s.weight||0));
-    else if(card.metric==="reps")y=ex.sets.reduce((a,s)=>a+(s.reps||0),0);
-    else y=Math.max(0,...ex.sets.filter(s=>s.reps).map(s=>est1RM(type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
+    else if(card.metric==="maxweight")y=Math.max(0,...ex.sets.filter(s=>s.type!=="warmup").map(s=>s.weight||0));
+    else if(card.metric==="reps")y=ex.sets.filter(s=>s.type!=="warmup").reduce((a,s)=>a+(s.reps||0),0);
+    else y=Math.max(0,...ex.sets.filter(s=>s.reps&&s.type!=="warmup").map(s=>est1RM(type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
     return {y:Math.round(y*10)/10,label:MONTHS[parseLocalDate(w.date).getMonth()].slice(0,3).toUpperCase()};});}
 const METRIC_LABEL={volume:"TOTAL VOLUME (KG)",oneRM:"BEST SET (EST. 1RM)",maxweight:"MAX WEIGHT (KG)",reps:"TOTAL REPS"};
 
@@ -1229,6 +1230,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.4":["Records/charts exclude warmups, duplicate exercise blocks merged"],
  "v0.21.3":["Editing old workout keeps original duration, no template prompt"],
  "v0.21.2":["Light theme readable"],
  "v0.21.1":["Android Back goes back a screen / closes dialog"],
