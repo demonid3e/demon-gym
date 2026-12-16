@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.10";
+const APP_VERSION="v0.21.11";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1236,6 +1236,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.11":["PIN lock label fixed after hashing"],
  "v0.21.10":["Workouts this week counts Monday morning, excludes future"],
  "v0.21.9":["Duplicate exercise names blocked, CSV duplicate rows deduped"],
  "v0.21.8":["Auto-backup toggle saved immediately"],
@@ -1371,9 +1372,9 @@ function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id)
   toast(clean?"PIN set for "+x.name:"PIN removed for "+x.name);}
 function profilesHTML(){const p=ensureProfiles();
   return "<h3 class='sec'>Profiles / login</h3>"+
-   p.map(x=>'<div class="kv"><span>'+(x.id===currentProfileId?"● ":"○ ")+esc(x.name)+(x.pin?" 🔒":"")+'</span>'+
+   p.map(x=>'<div class="kv"><span>'+(x.id===currentProfileId?"● ":"○ ")+esc(x.name)+((x.pinHash||x.pin)?" 🔒":"")+'</span>'+
      (x.id===currentProfileId?'<b>active</b>':'<button class="btn secondary" style="width:auto;padding:8px 16px" data-action="switch-profile" data-id="'+x.id+'">Log in</button>')+
-     '<button class="btn secondary" style="width:auto;padding:8px 16px;margin-left:8px" data-action="set-pin" data-id="'+x.id+'">'+(x.pin?"Change PIN":"Set PIN")+'</button>'+'</div>').join("")+
+     '<button class="btn secondary" style="width:auto;padding:8px 16px;margin-left:8px" data-action="set-pin" data-id="'+x.id+'">'+((x.pinHash||x.pin)?"Change PIN":"Set PIN")+'</button>'+'</div>').join("")+
    '<button class="btn secondary" data-action="add-profile" style="margin-top:10px">+ Add profile</button>'+
    '<p class="muted small">Each profile has separate workouts, templates, measurements and settings on this phone. Share the app link with your wife and she creates her profile on her phone — or add her here. PIN is a simple lock, not encryption.</p>';}
 
