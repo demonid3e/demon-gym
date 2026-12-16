@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.11";
+const APP_VERSION="v0.22.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -358,10 +358,20 @@ function mergeApply(existing,imported,conflictChoice,resolveExercise){const prev
   existing.sort((a,b)=>a.date<b.date?-1:1);
   return {...preview,addedWorkouts,addedSets,conflictsApplied};}
 /* ---------- volume / PRs / share ---------- */
+
+function bwAt(dateStr){
+  const entries=(state&&state.measurements&&state.measurements.weight)||[];
+  let best=null;
+  for(const e of entries){if(e.date<=dateStr&&(!best||e.date>best.date))best=e;}
+  if(best)return best.value;
+  return (state&&state.settings&&state.settings.bodyweight)||80;
+}
+function bwResolve(bw,dateStr){return typeof bw==="function"?bw(dateStr):bw;}
+
 function setVolume(s,exType,bodyweight){if(s.type==="warmup")return 0;if(!s.reps)return 0;
   if(exType==="bodyweight")return (bodyweight+(s.weight||0))*s.reps;
   if(exType==="timed")return 0;return (s.weight||0)*s.reps;}
-function workoutVolume(w,exTypeOf,bodyweight){let v=0;for(const ex of w.exercises)for(const s of ex.sets)v+=setVolume(s,exTypeOf(ex),bodyweight);return v;}
+function workoutVolume(w,exTypeOf,bodyweight){let v=0;const bw=bwResolve(bodyweight,w.date);for(const ex of w.exercises)for(const s of ex.sets)v+=setVolume(s,exTypeOf(ex),bw);return v;}
 function bestSetOf(ex,exType,bodyweight,formula){let best=null,bestScore=-1;
   for(const s of ex.sets){if(s.type==="warmup")continue;let score=0;
     if(s.seconds)score=s.seconds;else if(exType==="bodyweight")score=(bodyweight+(s.weight||0))*(s.reps||0);
@@ -384,16 +394,16 @@ function shareText(w,exTypeOf,bodyweight){const vol=workoutVolume(w,exTypeOf,bod
 /* PR events in chronological order: [{date,workout,exercise,kind,value,set}] */
 function prEvents(workouts,exTypeOf,bodyweight,formula){const events=[];const best={};
   const sorted=[...workouts].sort((a,b)=>a.date<b.date?-1:1);
-  for(const w of sorted)for(const ex of w.exercises){const t=exTypeOf(ex);const b=best[ex.name]||(best[ex.name]={weight:0,oneRM:0,vol:0,reps:0,seconds:0});
+  for(const w of sorted){const bw=bwResolve(bodyweight,w.date);for(const ex of w.exercises){const t=exTypeOf(ex);const b=best[ex.name]||(best[ex.name]={weight:0,oneRM:0,vol:0,reps:0,seconds:0});
     let exVol=0;
-    for(const s of ex.sets){if(s.type==="warmup")continue;exVol+=setVolume(s,t,bodyweight);
+    for(const s of ex.sets){if(s.type==="warmup")continue;exVol+=setVolume(s,t,bw);
       const checks=[];
       if(t==="weighted"&&s.weight)checks.push(["Weight",s.weight]);
-      if(t!=="timed"&&s.reps){const load=t==="bodyweight"?bodyweight+(s.weight||0):(s.weight||0);if(load)checks.push(["1RM",est1RM(load,s.reps,formula)]);}
+      if(t!=="timed"&&s.reps){const load=t==="bodyweight"?bw+(s.weight||0):(s.weight||0);if(load)checks.push(["1RM",est1RM(load,s.reps,formula)]);}
       if(s.reps)checks.push(["Reps",s.reps]);if(s.seconds)checks.push(["Time",s.seconds]);
       for(const [kind,val] of checks){const field=kind==="Weight"?"weight":kind==="1RM"?"oneRM":kind==="Reps"?"reps":"seconds";
         if(val>b[field]+1e-9){if(b[field]>0)events.push({date:w.date,workout:w.name,exercise:ex.name,kind,value:val,set:{...s}});b[field]=val;}}}
-    if(exVol>b.vol+1e-9){if(b.vol>0)events.push({date:w.date,workout:w.name,exercise:ex.name,kind:"Vol.",value:exVol,set:null});b.vol=exVol;}}
+    if(exVol>b.vol+1e-9){if(b.vol>0)events.push({date:w.date,workout:w.name,exercise:ex.name,kind:"Vol.",value:exVol,set:null});b.vol=exVol;}}}
   return events;}
 function prCountFor(workout,allWorkouts,exTypeOf,bodyweight,formula){
   return prEvents(allWorkouts,exTypeOf,bodyweight,formula).filter(e=>e.date===workout.date&&e.workout===workout.name).length;}
@@ -800,9 +810,9 @@ function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
   const saved={id:w.editingId||uid(),name:w.name,date:w.date,durationSec:duration,notes:w.notes,templateId:w.templateId,
     exercises:exercises.map(ex=>({exerciseId:ex.exerciseId,name:ex.name,note:ex.note,group:ex.group||"",rest:liveRestFor(ex),sets:ex.sets.map(s=>{const c={...s,done:true};delete c.touched;return c;})}))};
   const others=state.workouts.filter(x=>x.id!==saved.id);
-  const prs=prEvents([...others,saved],exTypeOf,state.settings.bodyweight,state.settings.xrmFormula)
+  const prs=prEvents([...others,saved],exTypeOf,bwAt,state.settings.xrmFormula)
     .filter(e=>e.date===saved.date&&e.workout===saved.name);
-  const vol=workoutVolume(saved,exTypeOf,state.settings.bodyweight);
+  const vol=workoutVolume(saved,exTypeOf,bwAt);
   const changedTemplate=!w.editingId&&w.templateId&&state.settings.updateTemplatePrompt&&templateChanged(w);
   if(w.editingId){const i=state.workouts.findIndex(x=>x.id===w.editingId);if(i>=0)state.workouts[i]=saved;else state.workouts.push(saved);}
   else state.workouts.push(saved);
@@ -972,7 +982,7 @@ function historyListHTML(){const q=historyQuery.toLowerCase();
   let list=[...state.workouts].sort((a,b)=>a.date<b.date?1:-1)
     .filter(w=>!q||w.name.toLowerCase().includes(q)||w.exercises.some(e=>e.name.toLowerCase().includes(q)))
     .filter(w=>!historyDay||w.date.slice(0,10)===historyDay);
-  const prs=prEvents(state.workouts,exTypeOf,state.settings.bodyweight,state.settings.xrmFormula);
+  const prs=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula);
   const prByKey={};prs.forEach(e=>{const k=e.date+"|"+e.workout;prByKey[k]=(prByKey[k]||0)+1;});
   let html="";
   if(!list.length)html+='<p class="muted">No workouts yet. Import your Strong CSV in Profile → Settings → Data management, or start a workout.</p>';
@@ -980,10 +990,10 @@ function historyListHTML(){const q=historyQuery.toLowerCase();
   for(const w of list){const d=parseLocalDate(w.date);const mk=d?MONTHS[d.getMonth()]+" "+d.getFullYear():"";
     if(mk!==curMonth){curMonth=mk;const count=list.filter(x=>{const dd=parseLocalDate(x.date);return dd&&MONTHS[dd.getMonth()]+" "+dd.getFullYear()===mk;}).length;
       html+='<div class="row spread"><h2 class="big" style="font-size:26px">'+esc(mk)+'</h2><span class="muted">'+count+" workouts</span></div>";}
-    const vol=workoutVolume(w,exTypeOf,state.settings.bodyweight);
+    const vol=workoutVolume(w,exTypeOf,bwAt);
     html+='<div class="card" data-action="open-workout" data-id="'+w.id+'"><h4 style="margin:0;font-size:19px">'+esc(w.name)+'</h4><div class="muted">'+fmtDateTime(w.date)+'</div><div class="histcols"><div><h5>Sets</h5>'+
      w.exercises.map(ex=>ex.sets.length+" × "+esc(ex.name)).join("<br>")+'</div><div><h5>Best set</h5>'+
-     w.exercises.map(ex=>{const b=bestSetOf(ex,exTypeOf(ex),state.settings.bodyweight,state.settings.xrmFormula);return b?esc(fmtSet(b,exTypeOf(ex))):"—";}).join("<br>")+
+     w.exercises.map(ex=>{const b=bestSetOf(ex,exTypeOf(ex),bwAt(w.date),state.settings.xrmFormula);return b?esc(fmtSet(b,exTypeOf(ex))):"—";}).join("<br>")+
      '</div></div><div class="cardfoot"><span>🕐 '+fmtDur(w.durationSec)+'</span><span>🏋 '+trimNum(Math.round(vol))+' kg</span><span>🏆 '+(prByKey[w.date+"|"+w.name]||0)+" PRs</span></div></div>";}
   return html;}
 function historyHTML(){
@@ -1004,8 +1014,8 @@ function calendarHTML(){const now=new Date();if(!calMonth)calMonth={y:now.getFul
     html+='<button class="day'+(historyDay===key?" sel":"")+'" data-action="cal-day" data-day="'+key+'">'+d+(workoutDays.has(key)?'<span class="dot"></span>':"")+"</button>";}
   return html+"</div></div>";}
 function workoutDetailHTML(id){const w=state.workouts.find(x=>x.id===id);if(!w)return '<div class="wrap">Workout not found</div>';
-  const vol=workoutVolume(w,exTypeOf,state.settings.bodyweight);
-  const prCount=prEvents(state.workouts,exTypeOf,state.settings.bodyweight,state.settings.xrmFormula)
+  const vol=workoutVolume(w,exTypeOf,bwAt);
+  const prCount=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula)
     .filter(p=>p.date===w.date&&p.workout===w.name).length;
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1></h1>'+
    '<button class="iconbtn" data-action="share-workout" data-id="'+w.id+'" title="Share">\u2b06</button>'+
@@ -1058,7 +1068,7 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
     '<div class="kv"><span>Assigned bar</span><b>'+(e.bar?esc(e.bar)+(e.dbPair?" (pair)":""):"None")+"</b></div>"+
     '<div class="kv"><span>Abs Timer</span><b>'+(e.useTimer?"On":"Off")+"</b></div>"+
     '<button class="btn secondary" data-action="edit-exercise" data-name="'+esc(e.name)+'" style="margin-top:14px">Edit exercise</button>';}
-  else if(tab==="history"){const prs=prEvents(state.workouts,exTypeOf,state.settings.bodyweight,state.settings.xrmFormula).filter(p=>p.exercise===e.name);
+  else if(tab==="history"){const prs=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula).filter(p=>p.exercise===e.name);
     if(!sessions.length)html+='<p class="muted">No sessions yet.</p>';
     html+=sessions.map(({w,ex})=>'<div class="card"><b style="font-size:18px">'+esc(w.name)+'</b><div class="muted">'+fmtDateTime(w.date)+'</div>'+
      '<div class="histcols"><div><h5>Sets Performed</h5>'+ex.sets.map((s,i)=>{const badges=prs.filter(p=>p.date===w.date&&p.set&&p.set.weight===s.weight&&p.set.reps===s.reps&&p.set.seconds===s.seconds);
@@ -1087,7 +1097,7 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
         const best=cand.sort((a,b)=>load(b.s)-load(a.s))[0];
         return "<tr><td>"+r+"</td><td>"+(best?trimNum(load(best.s))+" kg (×"+best.s.reps+")<br><span class='muted small'>"+fmtDateShort(best.date)+"</span>":"—")+"</td><td>"+(est?trimNum(Math.round(weightForReps(est,r,state.settings.xrmFormula)))+" kg":"—")+"</td></tr>";}).join("")+"</table>";}
   return html+"</div>";}
-function recordsHistoryHTML(name){const events=prEvents(state.workouts,exTypeOf,state.settings.bodyweight,state.settings.xrmFormula)
+function recordsHistoryHTML(name){const events=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula)
     .filter(p=>p.exercise===name).reverse();
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Records history</h1></div><div class="wrap"><h2 class="big" style="font-size:24px">'+esc(name)+"</h2>"+
    (events.length?events.map(p=>'<div class="card"><span class="badge">🏆 '+esc(p.kind)+'</span> <b>'+trimNum(Math.round(p.value*10)/10)+'</b><div class="muted">'+esc(p.workout)+" · "+fmtDateTime(p.date)+(p.set?" · "+esc(fmtSet(p.set,exTypeOf({name}))):"")+"</div></div>").join("")
@@ -1149,7 +1159,7 @@ const METRIC_LABEL={volume:"TOTAL VOLUME (KG)",oneRM:"BEST SET (EST. 1RM)",maxwe
 /* Body load: ACWR EWMA (Williams 2017) — acute 7d vs chronic 28d.
    Chronic = capacity: as it grows, same absolute load = lower ratio = tolerates more. */
 function sessionLoad(w){let vol=0,sets=0;
-  for(const ex of w.exercises){const e=exByName(ex.name);const bw=state.settings.bodyweight||80;
+  for(const ex of w.exercises){const e=exByName(ex.name);const bw=bwAt(w.date);
     for(const s of ex.sets){if(s.type==="warmup")continue;sets++;
       const wt=(e&&(e.type==="bodyweight"||e.type==="added"))?bw+(s.weight||0):(s.weight||0);
       vol+=wt*(s.reps||0)+(s.seconds||0)*bw*0.02;}}
@@ -1176,7 +1186,7 @@ function muscleSummary(){const since=Date.now()-7*864e5;const map={};
     for(const ex of w.exercises){const e=exByName(ex.name);const bp=e?e.bodyPart:"Other";
       map[bp]=map[bp]||{sets:0,vol:0};
       for(const s of ex.sets){if(s.type==="warmup")continue;map[bp].sets++;
-        map[bp].vol+=((e&&(e.type==="bodyweight"||e.type==="added"))?(state.settings.bodyweight||80)+(s.weight||0):(s.weight||0))*(s.reps||0);}}}
+        map[bp].vol+=((e&&(e.type==="bodyweight"||e.type==="added"))?bwAt(w.date)+(s.weight||0):(s.weight||0))*(s.reps||0);}}}
   return Object.entries(map).sort((a,b)=>b[1].sets-a[1].sets);}
 function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
   const cols=["","#4ade80","#a3e635","#facc15","#fb923c","#f87171"];
@@ -1236,6 +1246,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.22.0":["Historical bodyweight: past workouts keep weight from their date"],
  "v0.21.11":["PIN lock label fixed after hashing"],
  "v0.21.10":["Workouts this week counts Monday morning, excludes future"],
  "v0.21.9":["Duplicate exercise names blocked, CSV duplicate rows deduped"],
