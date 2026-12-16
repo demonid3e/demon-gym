@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.9";
+const APP_VERSION="v0.21.10";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1211,8 +1211,9 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
   for(const k of sorted){const t=new Date(k+"T12:00:00");
     run=prev&&(t-prev)===864e5?run+1:1;longest=Math.max(longest,run);prev=t;}
   // workouts this week (Mon-Sun)
-  const dow=(today.getDay()+6)%7;const mon=new Date(today);mon.setDate(mon.getDate()-dow);
-  const thisWeek=state.workouts.filter(w=>new Date(w.date)>=mon).length;
+  const dow=(today.getDay()+6)%7;const mon=new Date(today);mon.setDate(mon.getDate()-dow);mon.setHours(0,0,0,0);
+  const sun=new Date(mon);sun.setDate(sun.getDate()+7);
+  const thisWeek=state.workouts.filter(w=>{const t=new Date(w.date);return t>=mon&&t<sun;}).length;
   // heatmap last 26 weeks, columns=weeks, rows=Mon..Sun, colour by daily load
   const byDay={};for(const w of state.workouts){const k=w.date.slice(0,10);byDay[k]=(byDay[k]||0)+sessionLoad(w);}
   const maxLoad=Math.max(1,...Object.values(byDay));
@@ -1235,6 +1236,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.10":["Workouts this week counts Monday morning, excludes future"],
  "v0.21.9":["Duplicate exercise names blocked, CSV duplicate rows deduped"],
  "v0.21.8":["Auto-backup toggle saved immediately"],
  "v0.21.7":["Exercise search infinite scroll fixed"],
