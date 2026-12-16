@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.2";
+const APP_VERSION="v0.21.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -791,14 +791,14 @@ function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];cons
 function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
   const exercises=w.exercises.map(ex=>({...ex,sets:ex.sets.filter(s=>incompleteMode==="keep"?true:s.done)}))
     .filter(ex=>ex.sets.length);
-  const duration=liveElapsed();
+  const duration=w.editingId?(w.baseDuration||0):liveElapsed();
   const saved={id:w.editingId||uid(),name:w.name,date:w.date,durationSec:duration,notes:w.notes,templateId:w.templateId,
     exercises:exercises.map(ex=>({exerciseId:ex.exerciseId,name:ex.name,note:ex.note,group:ex.group||"",rest:liveRestFor(ex),sets:ex.sets.map(s=>{const c={...s,done:true};delete c.touched;return c;})}))};
   const others=state.workouts.filter(x=>x.id!==saved.id);
   const prs=prEvents([...others,saved],exTypeOf,state.settings.bodyweight,state.settings.xrmFormula)
     .filter(e=>e.date===saved.date&&e.workout===saved.name);
   const vol=workoutVolume(saved,exTypeOf,state.settings.bodyweight);
-  const changedTemplate=w.templateId&&state.settings.updateTemplatePrompt&&templateChanged(w);
+  const changedTemplate=!w.editingId&&w.templateId&&state.settings.updateTemplatePrompt&&templateChanged(w);
   if(w.editingId){const i=state.workouts.findIndex(x=>x.id===w.editingId);if(i>=0)state.workouts[i]=saved;else state.workouts.push(saved);}
   else state.workouts.push(saved);
   state.workouts.sort((a,b)=>a.date<b.date?-1:1);state.live=null;stopRest();save();updateWakeLock();
@@ -1229,6 +1229,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.3":["Editing old workout keeps original duration, no template prompt"],
  "v0.21.2":["Light theme readable"],
  "v0.21.1":["Android Back goes back a screen / closes dialog"],
  "v0.21.0":["Code review fixes: backup/data safety, service worker, recovery, body load, manifest"],
