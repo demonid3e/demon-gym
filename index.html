@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.19.2";
+const APP_VERSION="v0.19.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -529,7 +529,7 @@ function applyTheme(){let t=state.settings.theme;if(t==="auto")t=matchMedia("(pr
   document.documentElement.style.setProperty("--accent",a[0]);
   document.documentElement.style.setProperty("--accent2",a[1]);}
 function navHTML(){const tabs=[["profile","👤","Profile"],["history","🕐","History"],["workout","+","Workout"],["exercises","🏋","Exercises"],["measure","📏","Measure"]];
-  return '<nav class="bottomnav">'+tabs.map(([k,ic,label])=>'<button data-action="'+(k==="workout"?"start-empty":"tab")+'" data-tab="'+k+'" class="'+(view.tab===k?"active":"")+(k==="workout"?" centre":"")+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")+"</nav>";}
+  return '<nav class="bottomnav">'+tabs.map(([k,ic,label])=>'<button data-action="tab" data-tab="'+k+'" class="'+(view.tab===k?"active":"")+(k==="workout"?" centre":"")+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")+"</nav>";}
 function liveBarHTML(){if(!state.live||view.screen==="live")return "";
   return '<button class="minibar" data-action="open-live"><b>'+esc(state.live.name)+'</b><span id="mini-elapsed">'+fmtClock(liveElapsed())+"</span></button>";}
 function liveElapsed(){if(!state.live)return 0;return (state.live.baseDuration||0)+Math.floor((Date.now()-state.live.startedAt)/1000);}
@@ -1162,6 +1162,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.19.3":["Centre + opens Workout menu instead of starting a workout"],
  "v0.19.2":["Fixed remaining bugged arrows (collapse, calendar, reorder)"],
  "v0.19.1":["Update splash screen showing version and changes"],
  "v0.19.0":["Update splash screen showing version and changes"],
