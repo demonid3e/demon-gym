@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.21.0";
+const APP_VERSION="v0.21.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -609,7 +609,26 @@ let wakeLock=null;
 async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");}
   else if(wakeLock){await wakeLock.release();wakeLock=null;}}catch(e){}}
 if(typeof document!=="undefined")document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateWakeLock();});
-function render(){applyTheme();chartRegistry={};let html="";
+
+/* Android/browser back: view history stack */
+let viewStack=[],lastViewKey="",suppressHist=false;
+function viewKey(){return view.tab+"|"+(view.screen||"")+"|"+JSON.stringify(view.params||{});}
+function trackView(){
+  const k=viewKey();
+  if(k===lastViewKey)return;
+  if(lastViewKey&&!suppressHist){
+    viewStack.push(JSON.parse(lastViewKey.split("|").length?JSON.stringify({tab:lastViewKey.split("|")[0],screen:lastViewKey.split("|")[1]||null,params:JSON.parse(lastViewKey.split("|").slice(2).join("|")||"{}")}):"{}"));
+    try{history.pushState({gym:viewStack.length},"");}catch(e){}
+  }
+  lastViewKey=k;suppressHist=false;
+}
+window.addEventListener("popstate",()=>{
+  if(modal){closeModal();try{history.pushState({gym:viewStack.length},"");}catch(e){}return;}
+  const prev=viewStack.pop();
+  if(prev){suppressHist=true;view=prev;lastViewKey="";render();}
+});
+
+function render(){trackView();applyTheme();chartRegistry={};let html="";
   if(view.screen==="live")html=liveHTML();
   else if(view.screen==="template")html=templateDetailHTML(view.params.id);
   else if(view.screen==="template-edit")html=templateEditHTML(view.params);
@@ -1199,6 +1218,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.1":["Android Back goes back a screen / closes dialog"],
  "v0.21.0":["Code review fixes: backup/data safety, service worker, recovery, body load, manifest"],
  "v0.20.2":["Fixed splash/recovery dialog error","UI errors can no longer be mistaken for corrupt data"],
  "v0.20.1":["Help section in Settings: profile, token, import, backup steps"],
