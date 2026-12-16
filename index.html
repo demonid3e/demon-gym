@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.3";
+const APP_VERSION="v0.23.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.4":["Version history in Settings and CHANGELOG.md in repo"],
  "v0.23.3":["Rate-limit countdown uses largest estimate 15:00"],
  "v0.23.2":["Red rate-limit countdown banner"],
  "v0.23.1":["Check for updates button in Settings"],
@@ -1543,10 +1544,19 @@ function helpHTML(){
    '<p class="muted small" style="margin-top:10px">Every backup version is kept in the repo history, so an older backup can always be recovered.</p>';
 }
 
+
+function versionHistoryHTML(){
+  const vers=Object.keys(WHATS_NEW);
+  return "<h3 class='sec'>Version history</h3>"+
+   vers.map(v=>'<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+     '<b>'+v+'</b>'+(v===APP_VERSION?' <span class="muted small">(current)</span>':'')+
+     WHATS_NEW[v].map(x=>'<div class="muted small">• '+esc(x)+'</div>').join("")+'</div>').join("");
+}
+
 function settingsHTML(){const s=state.settings;
   const sw=(key,label,sub)=>'<div class="switchrow"><span>'+label+(sub?'<br><span class="sub">'+sub+"</span>":"")+'</span><input type="checkbox" class="sw" data-setting="'+key+'" '+(s[key]?"checked":"")+'></div>';
   const sel=(key,label,opts)=>'<div class="switchrow"><span>'+label+'</span><select data-setting="'+key+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(s[key])===String(v)?" selected":"")+">"+l+"</option>").join("")+"</select></div>";
-  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+profilesHTML()+ghBackupHTML()+helpHTML()+
+  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+profilesHTML()+ghBackupHTML()+helpHTML()+versionHistoryHTML()+
   "<h3>Profile</h3><label class='fl'>Name</label><input id='set-name' value='"+esc(s.name)+"'>"+
   '<label class="fl">Bodyweight (kg) — used for bodyweight volume</label><input id="set-bodyweight" inputmode="decimal" value="'+s.bodyweight+'">'+
   "<h3 class='sec'>Appearance</h3>"+sel("theme","Theme",[["dark","Dark"],["light","Light"],["auto","Auto"]])+

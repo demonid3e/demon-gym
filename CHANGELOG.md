@@ -1,0 +1,128 @@
+# Demon Gym — Changelog
+
+## v0.23.4
+- Version history in Settings and CHANGELOG.md in repo
+
+## v0.23.3
+- Rate-limit countdown uses largest estimate 15:00
+
+## v0.23.2
+- Red rate-limit countdown banner
+
+## v0.23.1
+- Check for updates button in Settings
+
+## v0.23.0
+- Cache-first loading, update check max once per hour
+
+## v0.22.8
+- Offline fallback on server error / rate limit
+
+## v0.22.7
+- Bench press icon precedence fixed
+
+## v0.22.6
+- Bench press icon precedence fixed
+
+## v0.22.5
+- Exercise repo icon takes precedence over stored picture
+
+## v0.22.4
+- Knocks as WAV, no MP3 stutter
+
+## v0.22.3
+- Vibration synced to knocks: brr brr
+
+## v0.22.2
+- Two knocks louder, clean second knock
+
+## v0.22.1
+- Rest timer ends with two knocks
+
+## v0.22.0
+- Historical bodyweight: past workouts keep weight from their date
+
+## v0.21.11
+- PIN lock label fixed after hashing
+
+## v0.21.10
+- Workouts this week counts Monday morning, excludes future
+
+## v0.21.9
+- Duplicate exercise names blocked, CSV duplicate rows deduped
+
+## v0.21.8
+- Auto-backup toggle saved immediately
+
+## v0.21.7
+- Exercise search infinite scroll fixed
+
+## v0.21.6
+- PINs stored hashed, old PIN required to change, no prefill
+
+## v0.21.5
+- Records exclude warmup sets
+
+## v0.21.4
+- Records/charts exclude warmups, duplicate exercise blocks merged
+
+## v0.21.3
+- Editing old workout keeps original duration, no template prompt
+
+## v0.21.2
+- Light theme readable
+
+## v0.21.1
+- Android Back goes back a screen / closes dialog
+
+## v0.21.0
+- Code review fixes: backup/data safety, service worker, recovery, body load, manifest
+
+## v0.20.2
+- Fixed splash/recovery dialog error
+- UI errors can no longer be mistaken for corrupt data
+
+## v0.20.1
+- Help section in Settings: profile, token, import, backup steps
+
+## v0.20.0
+- Data safety fix: updates can never overwrite saved data
+- Recovery screen if saved data cannot be read
+- Newest copy wins between device stores
+
+## v0.19.4
+- Update splash now shows on app loading
+
+## v0.19.3
+- Centre + opens Workout menu instead of starting a workout
+
+## v0.19.2
+- Fixed remaining bugged arrows (collapse, calendar, reorder)
+
+## v0.19.1
+- Update splash screen showing version and changes
+
+## v0.19.0
+- Update splash screen showing version and changes
+
+## v0.18.3
+- Bold SVG back arrows on every screen
+
+## v0.18.2
+- Bolder back arrows
+
+## v0.18.1
+- New profile header card
+- Tap ✎ on avatar to set profile picture or GIF
+
+## v0.18.0
+- Backup choice: Local only or Cloud (GitHub)
+
+## v0.17.2
+- Token field locked, unlock with PIN
+
+## v0.17.1
+- PIN create/change forces immediate backup
+
+## v0.17.0
+- Profile guard: existing backup needs its PIN
