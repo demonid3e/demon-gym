@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.16.2";
+const APP_VERSION="v0.16.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1166,9 +1166,9 @@ function switchProfile(id){const p=ensureProfiles().find(x=>x.id===id);if(!p)ret
   state=null;loadState(()=>{ensureProfiles();view={tab:"profile",screen:null,params:{}};render();
     toast("Switched to "+p.name);});}
 function addProfile(){const name=prompt("Profile name (e.g. wife's name)");if(!name)return;
-  const pin=prompt("PIN (optional, leave empty for none)")||"";
+  let pin=prompt("Set a PIN for "+name.trim()+" (leave empty for no PIN)");if(pin===null)return;pin=pin.trim();
   const p=ensureProfiles();const id="p"+Date.now();
-  p.push({id,name:name.trim(),pin:pin.trim()});setProfiles(p);
+  p.push({id,name:name.trim(),pin});setProfiles(p);
   save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   state=seedState();state.workouts=[];state.measurements={};
