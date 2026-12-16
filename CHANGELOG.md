@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.6
+- Version history collapsed, earlier versions backfilled
+
 ## v0.23.5
 - Check for updates registers service worker if missing
 
@@ -126,6 +129,33 @@
 
 ## v0.17.1
 - PIN create/change forces immediate backup
+
+## v0.16.0
+- Moved to GitHub Pages, history stripped from public build
+
+## v0.15.0
+- GitHub cloud backup, daily auto-backup, Restore
+
+## v0.14.0
+- Local profiles / login
+
+## v0.13.0
+- Repo-hosted exercise icons, permanent icon cache
+
+## v0.10.0
+- Body load, muscle-group summary, streaks and heatmap
+
+## v0.8.0
+- Fit Club style, offline PWA
+
+## v0.6.0
+- 887-exercise library merged, plate calculator, Abs Timer overlay
+
+## v0.4.0
+- Live workout, rest timer, greyed propagation, finish/share
+
+## v0.1.0
+- First build: templates, history, exercises, measure, Strong CSV import/export
 
 ## v0.17.0
 - Profile guard: existing backup needs its PIN

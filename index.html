@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.5";
+const APP_VERSION="v0.23.6";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.6":["Version history collapsed, earlier versions backfilled"],
  "v0.23.5":["Check for updates registers service worker if missing"],
  "v0.23.4":["Version history in Settings and CHANGELOG.md in repo"],
  "v0.23.3":["Rate-limit countdown uses largest estimate 15:00"],
@@ -1288,6 +1289,15 @@ const WHATS_NEW={
  "v0.18.0":["Backup choice: Local only or Cloud (GitHub)"],
  "v0.17.2":["Token field locked, unlock with PIN"],
  "v0.17.1":["PIN create/change forces immediate backup"],
+ "v0.16.0":["Moved to GitHub Pages, history stripped from public build"],
+ "v0.15.0":["GitHub cloud backup, daily auto-backup, Restore"],
+ "v0.14.0":["Local profiles / login"],
+ "v0.13.0":["Repo-hosted exercise icons, permanent icon cache"],
+ "v0.10.0":["Body load, muscle-group summary, streaks and heatmap"],
+ "v0.8.0":["Fit Club style, offline PWA"],
+ "v0.6.0":["887-exercise library merged, plate calculator, Abs Timer overlay"],
+ "v0.4.0":["Live workout, rest timer, greyed propagation, finish/share"],
+ "v0.1.0":["First build: templates, history, exercises, measure, Strong CSV import/export"],
  "v0.17.0":["Profile guard: existing backup needs its PIN"],
 };
 
@@ -1548,10 +1558,10 @@ function helpHTML(){
 
 function versionHistoryHTML(){
   const vers=Object.keys(WHATS_NEW);
-  return "<h3 class='sec'>Version history</h3>"+
+  return "<details><summary class='sec' style='cursor:pointer;font-size:18px;font-weight:700;margin:18px 0 8px'>Version history</summary>"+
    vers.map(v=>'<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
      '<b>'+v+'</b>'+(v===APP_VERSION?' <span class="muted small">(current)</span>':'')+
-     WHATS_NEW[v].map(x=>'<div class="muted small">• '+esc(x)+'</div>').join("")+'</div>').join("");
+     WHATS_NEW[v].map(x=>'<div class="muted small">• '+esc(x)+'</div>').join("")+'</div>').join("")+"</details>";
 }
 
 function settingsHTML(){const s=state.settings;
