@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.16.1";
+const APP_VERSION="v0.16.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1177,10 +1177,15 @@ function addProfile(){const name=prompt("Profile name (e.g. wife's name)");if(!n
   state.settings.mergedLibV1=false;state.settings.benchIconV1=false;
   migrateState();save();view={tab:"profile",screen:null,params:{}};render();
   toast("Profile created: "+name.trim()+" — fresh history, exercises + templates kept");}
+function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id);if(!x)return;
+  const pin=prompt("PIN for "+x.name+" (empty removes PIN)",x.pin||"");
+  if(pin===null)return;x.pin=pin.trim();setProfiles(p);render();
+  toast(x.pin?"PIN set for "+x.name:"PIN removed for "+x.name);}
 function profilesHTML(){const p=ensureProfiles();
   return "<h3 class='sec'>Profiles / login</h3>"+
    p.map(x=>'<div class="kv"><span>'+(x.id===currentProfileId?"● ":"○ ")+esc(x.name)+(x.pin?" 🔒":"")+'</span>'+
-     (x.id===currentProfileId?'<b>active</b>':'<button class="btn secondary" style="width:auto;padding:8px 16px" data-action="switch-profile" data-id="'+x.id+'">Log in</button>')+'</div>').join("")+
+     (x.id===currentProfileId?'<b>active</b>':'<button class="btn secondary" style="width:auto;padding:8px 16px" data-action="switch-profile" data-id="'+x.id+'">Log in</button>')+
+     '<button class="btn secondary" style="width:auto;padding:8px 16px;margin-left:8px" data-action="set-pin" data-id="'+x.id+'">'+(x.pin?"Change PIN":"Set PIN")+'</button>'+'</div>').join("")+
    '<button class="btn secondary" data-action="add-profile" style="margin-top:10px">+ Add profile</button>'+
    '<p class="muted small">Each profile has separate workouts, templates, measurements and settings on this phone. Share the app link with your wife and she creates her profile on her phone — or add her here. PIN is a simple lock, not encryption.</p>';}
 
@@ -1567,6 +1572,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "delete-measure":state.measurements[el.dataset.key].splice(+el.dataset.i,1);save();render();break;
     case "switch-profile":switchProfile(id);break;
     case "add-profile":addProfile();break;
+    case "set-pin":setProfilePin(id);break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
     case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
