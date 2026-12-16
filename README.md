@@ -52,3 +52,53 @@ public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 
 The public repo contains only app code and icons — no user data.
 Backups go to a separate private repository that only you control.
+
+## Backup & restore with a private GitHub repository
+
+Your data never leaves your phone unless you set this up. Backups go to a
+private repository that only you control — never to this public repo.
+
+### One-time setup
+
+1. On GitHub, create a **private** repository, e.g. `gym-app-backups`
+   (empty is fine).
+2. Create a fine-grained token:
+   [github.com/settings/tokens?type=beta](https://github.com/settings/tokens?type=beta)
+   → **Generate new token**
+   - Token name: `gym-backup`
+   - Repository access: **Only select repositories** → your private
+     backups repo only
+   - Permissions → Repository → **Contents: Read and write**
+   - Copy the token (shown once). Never share it or paste it anywhere
+     except into the app.
+3. In the app: **Settings → GitHub backup**
+   - Paste the token, set owner = your GitHub username,
+     repo = your private backups repo
+   - Turn **Auto-backup** on
+   - Tap **Save + Backup now**
+
+### How it works
+
+- Backup uploads `backups/<profile>.json` — one file per profile, so
+  family members sharing the app never overwrite each other.
+- Auto-backup runs **once a day** (first change of the day), and
+  immediately when a PIN is created or changed.
+- Every backup is a git commit, so **every version is kept** — restore
+  any date from the file's History on GitHub.
+- The token field is locked: read-only, cannot be copied, and editing it
+  requires your profile PIN.
+
+### Restore (new phone / reinstall)
+
+1. Install the app from the live link above.
+2. Settings → GitHub backup → paste the same token, owner and repo.
+3. Either tap **Restore**, or **+ Add profile** with your existing
+   profile name — the app finds your backup, asks for your PIN, and
+   restores everything.
+
+### Security notes
+
+- Use a separate token per person/phone; revoke one without affecting
+  others if a phone is lost.
+- Set a profile PIN — it locks profile switching and backup settings,
+  and creating a profile whose backup already exists requires its PIN.
