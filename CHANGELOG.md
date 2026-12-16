@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.5
+- Check for updates registers service worker if missing
+
 ## v0.23.4
 - Version history in Settings and CHANGELOG.md in repo
 
