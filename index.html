@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.19.0";
+const APP_VERSION="v0.19.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1162,6 +1162,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.19.1":["Update splash screen showing version and changes"],
  "v0.19.0":["Update splash screen showing version and changes"],
  "v0.18.3":["Bold SVG back arrows on every screen"],
  "v0.18.2":["Bolder back arrows"],
@@ -1175,7 +1176,7 @@ function maybeUpdateSplash(){
   let seen=null;try{seen=localStorage.getItem("gymSeenVersion");}catch(e){}
   if(seen===APP_VERSION)return;
   try{localStorage.setItem("gymSeenVersion",APP_VERSION);}catch(e){}
-  if(!seen)return; /* first install: no splash */
+  if(!seen&&!(state&&state.workouts&&state.workouts.length))return; /* first install: no splash */
   const items=WHATS_NEW[APP_VERSION]||["Improvements and fixes"];
   modalCenter('<div style="text-align:center;padding:8px 4px">'+
     '<div style="font-size:44px">🏋️</div>'+
