@@ -53,6 +53,16 @@ public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 The public repo contains only app code and icons — no user data.
 Backups go to a separate private repository that only you control.
 
+## Backup: local or cloud
+
+In **Settings → Backup** choose:
+
+- **Local only** — no account, no cloud. Data stays on your phone.
+  Export a backup file and keep it somewhere safe; import it to restore.
+  If the phone is lost without an exported file, the data is gone.
+- **Cloud (GitHub)** — daily automatic backup to your own private
+  repository, restore on any phone. Setup below.
+
 ## Backup & restore with a private GitHub repository
 
 Your data never leaves your phone unless you set this up. Backups go to a

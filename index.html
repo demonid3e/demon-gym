@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.17.2";
+const APP_VERSION="v0.18.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1231,7 +1231,7 @@ function b64utf8(str){return btoa(unescape(encodeURIComponent(str)));}
 function utf8b64(b64){return decodeURIComponent(escape(atob(b64.replace(/\n/g,""))));}
 let ghTimer=null,ghBusy=false;
 function ghLastFor(c,path){return (c.lastByPath&&c.lastByPath[path])||"";}
-function ghSchedule(){const c=ghCfg();if(!c.token||!c.auto)return;
+function ghSchedule(){const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)return;
   const today=new Date().toISOString().slice(0,10);
   if(ghLastFor(c,ghPath()).slice(0,10)===today)return; /* once a day, per profile */
   clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghBackup(true),8000);}
@@ -1269,8 +1269,22 @@ async function ghRestore(){const c=ghCfg();
     state=JSON.parse(await r.text());migrateState();save();
     view={tab:"profile",screen:null,params:{}};render();toast("Restored from GitHub");
   }catch(e){toast("Restore failed: "+(e&&e.message||e));}}
-function ghBackupHTML(){const c=ghCfg();
-  return "<h3 class='sec'>GitHub backup</h3>"+
+function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
+  const modeRow="<h3 class='sec'>Backup</h3>"+
+   '<div style="display:flex;gap:8px;margin-bottom:10px">'+
+   '<button class="btn '+(mode==="local"?"":"secondary")+'" data-action="backup-mode" data-id="local" style="flex:1">Local only</button>'+
+   '<button class="btn '+(mode==="cloud"?"":"secondary")+'" data-action="backup-mode" data-id="cloud" style="flex:1">Cloud (GitHub)</button></div>';
+  if(mode==="local"){
+    return modeRow+
+     '<p class="muted small">Data stays on this phone only — no account, no cloud. '+
+     'Back up by exporting a file and keeping it somewhere safe (Files, Drive, email to yourself). '+
+     'Restore by importing that file. If the phone is lost without an exported file, the data is gone.</p>'+
+     '<div style="display:flex;gap:8px;margin-top:10px">'+
+     '<button class="btn" data-action="export-json" style="flex:1">Export backup file</button>'+
+     '<button class="btn secondary" data-action="import-json" style="flex:1">Import backup file</button></div>'+
+     '<p class="muted small">Tip: export after a big week of training, or monthly.</p>';
+  }
+  return modeRow+"<h3 class='sec'>GitHub backup</h3>"+
    "<label class='fl'>GitHub token (fine-grained, gym-app repo, Contents read/write)</label>"+
    "<input id='gh-token' type='password' readonly autocomplete='off' oncopy='return false' oncut='return false' oncontextmenu='return false' style='user-select:none;-webkit-user-select:none' placeholder='github_pat_...' value='"+esc(c.token||"")+"'>"+
    "<label class='fl'>Owner / repo</label><div style='display:flex;gap:8px'>"+
@@ -1613,6 +1627,8 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "switch-profile":switchProfile(id);break;
     case "add-profile":addProfile();break;
     case "set-pin":setProfilePin(id);break;
+    case "backup-mode":{const c=ghCfg();c.mode=id;ghSetCfg(c);render();
+      toast(id==="local"?"Local backup only — data stays on this phone":"Cloud backup via GitHub");break;}
     case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
     case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
