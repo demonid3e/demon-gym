@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.7
+- Backup always shows status — no more silent blank
+
 ## v0.23.6
 - Version history collapsed, earlier versions backfilled
 

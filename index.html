@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.6";
+const APP_VERSION="v0.23.7";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.7":["Backup always shows status — no more silent blank"],
  "v0.23.6":["Version history collapsed, earlier versions backfilled"],
  "v0.23.5":["Check for updates registers service worker if missing"],
  "v0.23.4":["Version history in Settings and CHANGELOG.md in repo"],
@@ -1451,29 +1452,35 @@ function ghSchedule(){const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)ret
   const today=new Date().toISOString().slice(0,10);
   if(ghLastFor(c,ghPath()).slice(0,10)===today)return; /* once a day, per profile */
   clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghBackup(true),8000);}
+function ghFetch(url,opts){const ctl=("AbortController" in window)?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),30000):null;
+  return fetch(url,Object.assign({},opts,ctl?{signal:ctl.signal}:{})).finally(()=>{if(timer)clearTimeout(timer);});}
 async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery active — restore first, backup blocked");return;}const c=ghCfg();const snapProfile=currentProfileId();const snapJson=JSON.stringify(state);
   if(!c.token){if(!auto)toast("Paste a GitHub token first");return;}
-  if(ghBusy)return;ghBusy=true;
+  if(ghBusy){if(!auto)toast("Backup already running — wait for it to finish");return;}
+  ghBusy=true;
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups",path=ghPath();
   const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path;
   const headers={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json"};
+  c.status="Backing up "+path+"…";c.statusAt=new Date().toISOString();ghSetCfg(c);
+  if(!auto){toast("Backing up to GitHub…");if(view.screen==="settings")render();}
   try{
     let sha=null;
-    const g=await fetch(url,{headers});
+    const g=await ghFetch(url,{headers});
     if(g.ok){sha=(await g.json()).sha;}
     else if(g.status!==404)throw new Error("GitHub "+g.status);
     const body={message:"Gym backup "+path+" "+new Date().toISOString()+" [skip netlify]",
       content:b64utf8(snapJson)};
     if(sha)body.sha=sha;
-    const r=await fetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
+    const r=await ghFetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
     if(!r.ok)throw new Error("GitHub "+r.status);
-    c.last=new Date().toISOString();c.lastByPath=c.lastByPath||{};c.lastByPath[path]=c.last;c.lastErr="";ghSetCfg(c);
+    c.last=new Date().toISOString();c.lastByPath=c.lastByPath||{};c.lastByPath[path]=c.last;c.lastErr="";
+    c.status="Backed up ✓ "+path;c.statusAt=c.last;ghSetCfg(c);
     if(!auto)toast("Backed up to GitHub: "+path);
-    if(view.screen==="settings")render();
-  }catch(e){c.lastErr=String(e&&e.message||e);ghSetCfg(c);
+  }catch(e){c.lastErr=(e&&e.name==="AbortError")?"timed out after 30s — check connection":String(e&&e.message||e);
+    c.status="Backup failed: "+c.lastErr;c.statusAt=new Date().toISOString();ghSetCfg(c);
     if(!auto)toast("Backup failed: "+c.lastErr);
-    if(view.screen==="settings")render();}
-  ghBusy=false;}
+  }finally{ghBusy=false;if(view.screen==="settings")render();}}
 async function ghRestore(){const c=ghCfg();
   if(!c.token){toast("Paste a GitHub token first");return;}
   if(!confirm("Restore backup from GitHub? This replaces current profile data on this phone."))return;
@@ -1517,6 +1524,7 @@ function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
    '<div style="display:flex;gap:8px;margin-top:10px">'+
    '<button class="btn" data-action="gh-save-backup" style="flex:1">Save + Backup now</button>'+
    '<button class="btn secondary" data-action="gh-restore" style="flex:1">Restore</button></div>'+
+   (c.status?'<p class="small" style="font-weight:700">'+esc(c.status)+(c.statusAt?" · "+esc(c.statusAt.replace("T"," ").slice(11,19))+" UTC":"")+'</p>':"")+
    '<p class="muted small">'+(c.last?"Last backup: "+esc(c.last.replace("T"," ").slice(0,16))+" UTC. ":"No backup yet. ")+
    (c.lastErr?"Last error: "+esc(c.lastErr)+". ":"")+
    'Token is stored only on this phone. Every backup is a GitHub commit, so old versions stay restorable.</p>';}
