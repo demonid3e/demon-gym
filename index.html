@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.18.3";
+const APP_VERSION="v0.19.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -661,7 +661,7 @@ function startWorkout(name,templateId,exerciseList,opts){opts=opts||{};
     startedAt:Date.now(),baseDuration:opts.baseDuration||0,editingId:opts.editingId||null,
     exercises:exerciseList.map(e=>({exerciseId:e.exerciseId,name:e.name,note:e.note||"",group:e.group||"",rest:e.rest,
       sets:e.sets.map(s=>({...blankSet(),...s}))}))};
-  save();view={tab:"workout",screen:"live",params:{}};updateWakeLock();render();}
+  save();view={tab:"workout",screen:"live",params:{}};updateWakeLock();render();maybeUpdateSplash();}
 function startFromTemplate(t){startWorkout(t.name,t.id,t.exercises.map(te=>{const e=exById(te.exerciseId);
   return {exerciseId:te.exerciseId,name:e.name,note:e.note||"",rest:e.rest,sets:Array.from({length:te.sets},blankSet)};}));}
 function liveRestFor(ex){if(!state.settings.restSimple)return state.settings.restDefault;
@@ -1158,6 +1158,33 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
    '<span><b style="font-size:26px">'+days.size+'</b><br><span class="muted small">training days</span></span></div>'+
    '<div style="display:flex;gap:3px;overflow-x:auto;padding-bottom:4px">'+cells+'</div>'+
    '<div class="muted small">Last 26 weeks · brighter = heavier day · tap a square for date/load</div></div>';}
+
+
+/* Update splash: shown once when APP_VERSION changes */
+const WHATS_NEW={
+ "v0.19.0":["Update splash screen showing version and changes"],
+ "v0.18.3":["Bold SVG back arrows on every screen"],
+ "v0.18.2":["Bolder back arrows"],
+ "v0.18.1":["New profile header card","Tap ✎ on avatar to set profile picture or GIF"],
+ "v0.18.0":["Backup choice: Local only or Cloud (GitHub)"],
+ "v0.17.2":["Token field locked, unlock with PIN"],
+ "v0.17.1":["PIN create/change forces immediate backup"],
+ "v0.17.0":["Profile guard: existing backup needs its PIN"],
+};
+function maybeUpdateSplash(){
+  let seen=null;try{seen=localStorage.getItem("gymSeenVersion");}catch(e){}
+  if(seen===APP_VERSION)return;
+  try{localStorage.setItem("gymSeenVersion",APP_VERSION);}catch(e){}
+  if(!seen)return; /* first install: no splash */
+  const items=WHATS_NEW[APP_VERSION]||["Improvements and fixes"];
+  modalCenter('<div style="text-align:center;padding:8px 4px">'+
+    '<div style="font-size:44px">🏋️</div>'+
+    '<h2 style="margin:8px 0 2px">App updated</h2>'+
+    '<div class="muted" style="margin-bottom:14px">'+APP_VERSION+'</div>'+
+    '<div style="text-align:left;margin:0 auto 18px;max-width:300px">'+
+    items.map(x=>'<div style="padding:6px 0">• '+esc(x)+'</div>').join("")+'</div>'+
+    '<button class="btn" data-action="close-modal" style="width:100%">OK</button></div>');
+}
 
 function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class="iconbtn" data-action="open-settings">⚙</button></div><div class="wrap">'+
   '<div class="profilehead"><span class="avatarwrap"><span class="avatar">'+
