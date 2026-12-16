@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.20.0";
+const APP_VERSION="v0.20.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1196,6 +1196,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.20.1":["Help section in Settings: profile, token, import, backup steps"],
  "v0.20.0":["Data safety fix: updates can never overwrite saved data","Recovery screen if saved data cannot be read","Newest copy wins between device stores"],
  "v0.19.4":["Update splash now shows on app loading"],
  "v0.19.3":["Centre + opens Workout menu instead of starting a workout"],
@@ -1401,10 +1402,31 @@ function ghSaveCfgFromUI(){const c=ghCfg();
   if(t)c.token=t.value.trim();if(o)c.owner=o.value.trim();if(r)c.repo=r.value.trim();
   if(a)c.auto=a.checked;ghSetCfg(c);return c;}
 
+function helpHTML(){
+  const step=(n,t,b)=>'<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+    '<span style="flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#3d5bff,#7b2ff7);'+
+    'display:flex;align-items:center;justify-content:center;font-weight:800">'+n+'</span>'+
+    '<span><b>'+t+'</b><br><span class="muted small">'+b+'</span></span></div>';
+  return "<h3 class='sec'>Help — getting set up</h3>"+
+   '<p class="muted small">Follow these steps in order on a new phone.</p>'+
+   step(1,"Create your profile","Settings → Profiles → + Add profile → your name, then set a PIN. "+
+     "If a backup with that name already exists, you must enter its PIN to restore it — wrong PIN means the profile is not created, so nobody can take over your backup.")+
+   step(2,"Enter the GitHub token","Settings → Backup → Cloud (GitHub). Paste the token, check owner and repo "+
+     "(your private backups repo). The token must have access to that repo with Contents read/write. "+
+     "Fields lock after saving — unlock with your PIN to edit. Never share the token.")+
+   step(3,"Choose Cloud backup","Keep Backup set to Cloud (GitHub) and Auto-backup on. "+
+     "Local only is for people who do not want cloud — then export a backup file manually instead.")+
+   step(4,"Import or restore your data","Existing cloud backup: tap Restore. Coming from another app: import its CSV in Data management. "+
+     "Warning: Restore replaces the data currently on this phone for this profile.")+
+   step(5,"Back up and verify","Tap Save + Backup now. Check the last-backup time updates and backups/&lt;your-name&gt;.json appears in the private repo. "+
+     "After that, backup runs once a day automatically, and immediately whenever your PIN is created or changed.")+
+   '<p class="muted small" style="margin-top:10px">Every backup version is kept in the repo history, so an older backup can always be recovered.</p>';
+}
+
 function settingsHTML(){const s=state.settings;
   const sw=(key,label,sub)=>'<div class="switchrow"><span>'+label+(sub?'<br><span class="sub">'+sub+"</span>":"")+'</span><input type="checkbox" class="sw" data-setting="'+key+'" '+(s[key]?"checked":"")+'></div>';
   const sel=(key,label,opts)=>'<div class="switchrow"><span>'+label+'</span><select data-setting="'+key+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(s[key])===String(v)?" selected":"")+">"+l+"</option>").join("")+"</select></div>";
-  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+profilesHTML()+ghBackupHTML()+
+  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+profilesHTML()+ghBackupHTML()+helpHTML()+
   "<h3>Profile</h3><label class='fl'>Name</label><input id='set-name' value='"+esc(s.name)+"'>"+
   '<label class="fl">Bodyweight (kg) — used for bodyweight volume</label><input id="set-bodyweight" inputmode="decimal" value="'+s.bodyweight+'">'+
   "<h3 class='sec'>Appearance</h3>"+sel("theme","Theme",[["dark","Dark"],["light","Light"],["auto","Auto"]])+
