@@ -210,7 +210,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.16.3";
+const APP_VERSION="v0.16.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1159,8 +1159,9 @@ function profileKey(){return currentProfileId==="main"?"gymAppV1":"gymAppV1:"+cu
 function ensureProfiles(){let p=getProfiles();
   if(!p||!p.length){p=[{id:"main",name:(state&&state.settings&&state.settings.name)||"Demon",pin:""}];setProfiles(p);}
   return p;}
+const __unlockedProfiles=new Set();
 function switchProfile(id){const p=ensureProfiles().find(x=>x.id===id);if(!p)return;
-  if(p.pin){const entered=prompt("PIN for "+p.name);if(entered!==p.pin){toast("Wrong PIN");return;}}
+  if(p.pin&&!__unlockedProfiles.has(id)){const entered=prompt("PIN for "+p.name);if(entered!==p.pin){toast("Wrong PIN");return;}__unlockedProfiles.add(id);}
   save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   state=null;loadState(()=>{ensureProfiles();view={tab:"profile",screen:null,params:{}};render();
