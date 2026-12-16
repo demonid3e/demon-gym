@@ -226,7 +226,7 @@ body.dragging{overflow:hidden;touch-action:none}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.20.2";
+const APP_VERSION="v0.21.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -495,7 +495,8 @@ function loadState(done){done=done||(()=>{});
     /* newest save wins */
     candidates.forEach(c=>{try{c.at=JSON.parse(c.raw)._savedAt||0;}catch(e){c.at=-1;}});
     candidates.sort((a,b)=>b.at-a.at);
-    const pick=candidates[0];
+    let lastErr=null;
+    for(const pick of candidates){
     try{
       /* pre-migrate safety copy, cleared after successful load+save */
       try{localStorage.setItem(key+":pre-migrate",pick.raw);}catch(e){}
@@ -504,7 +505,9 @@ function loadState(done){done=done||(()=>{});
       if(changed)save();
       try{localStorage.removeItem(key+":pre-migrate");}catch(e){}
       try{done();}catch(uiErr){console.error(uiErr);}
-    }catch(e){
+      return;
+    }catch(e){lastErr=e;}}
+    {const pick=candidates[0];const e=lastErr||new Error("unreadable");
       /* NEVER seed-overwrite existing data. Keep raw, offer recovery. */
       window.__recoveryRaw=pick.raw;
       state=seedState();
@@ -515,7 +518,7 @@ function loadState(done){done=done||(()=>{});
         '<p class="muted">Your saved data could not be read after the update. It has NOT been overwritten.</p>'+
         '<button class="btn" data-action="gh-restore" style="width:100%;margin:8px 0">Restore from cloud backup</button>'+
         '<button class="btn secondary" data-action="export-raw" style="width:100%;margin:8px 0">Export raw data file</button>'+
-        '<button class="btn secondary" data-action="modal-close" style="width:100%">Continue with empty app</button></div>',false,true);}catch(_){}},300);
+        '<button class="btn secondary" data-action="recovery-continue" style="width:100%">Continue with empty app</button></div>',false,true);}catch(_){}},300);
     }
   }).catch(()=>{
     if(rawLocal){
@@ -665,7 +668,7 @@ function workoutTabHTML(){const mine=state.templates.filter(t=>!t.example),examp
   "<h3>My Templates ("+mine.length+")</h3>"+(mine.length?'<div class="grid2">'+mine.map(templateCard).join("")+"</div>":'<p class="muted">No templates yet.</p>')+
   (examples.length?"<h3 class='sec'>Example Templates ("+examples.length+")</h3><div class='grid2'>"+examples.map(templateCard).join("")+"</div>":"")+"</div>";}
 function iconSlug(name){return name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
-function exIcon(e,size){if(e&&e.iconImg)return '<span class="avatar"><img src="'+e.iconImg+'" alt=""></span>';if(e&&e.picture)return '<span class="avatar"><img src="'+e.picture+'" alt=""></span>';
+function exIcon(e,size){if(e&&e.iconImg)return '<span class="avatar"><img src="\'+esc(e.iconImg)+\'" alt=""></span>';if(e&&e.picture)return '<span class="avatar"><img src="\'+esc(e.picture)+\'" alt=""></span>';
   if(e)return '<span class="avatar"><img src="assets/icons/'+iconSlug(e.name)+'.svg" alt="" onerror="this.outerHTML=\''+esc(e.name.charAt(0).toUpperCase())+'\'"></span>';
   return '<span class="avatar">?</span>';}
 function templateDetailHTML(id){const t=state.templates.find(x=>x.id===id);if(!t)return '<div class="wrap">Template not found</div>';
@@ -858,7 +861,7 @@ function absPrimeParentAudio(){
   [absParentBeep,absParentLong].forEach(a=>{try{a.volume=0;const p=a.play();
     if(p)p.then(()=>{a.pause();a.currentTime=0;a.volume=1;}).catch(()=>{a.volume=1;});}catch(e){a.volume=1;}});
   try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);}catch(e){}}
-if(typeof window!=="undefined")window.addEventListener("message",ev=>{
+if(typeof window!=="undefined")window.addEventListener("message",ev=>{const fr=document.getElementById("absFrame");if(!fr||ev.source!==fr.contentWindow)return;
   if(ev.data&&ev.data.type==="abs-beep"){const a=ev.data.long?absParentLong:absParentBeep;
     if(a){try{a.currentTime=0;a.play();}catch(e){}}return;}
   if(ev.data&&ev.data.type==="abs-speak"){try{try{speechSynthesis.cancel();}catch(e){}
@@ -969,7 +972,7 @@ function workoutDetailHTML(id){const w=state.workouts.find(x=>x.id===id);if(!w)r
   const vol=workoutVolume(w,exTypeOf,state.settings.bodyweight);
   const prCount=prEvents(state.workouts,exTypeOf,state.settings.bodyweight,state.settings.xrmFormula)
     .filter(p=>p.date===w.date&&p.workout===w.name).length;
-  return '<div class="topbar"><button class="iconbtn" data-action="back">\u2190</button><h1></h1>'+
+  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1></h1>'+
    '<button class="iconbtn" data-action="share-workout" data-id="'+w.id+'" title="Share">\u2b06</button>'+
    '<button class="iconbtn" data-action="workout-menu" data-id="'+w.id+'">\u22ee</button></div><div class="wrap">'+
    '<h2 class="big" style="font-size:40px">'+esc(w.name)+'</h2>'+
@@ -1011,7 +1014,7 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
    '<div class="tabs">'+["about","history","charts","records"].map(t=>'<button data-action="exercise-tab" data-tab="'+t+'" data-name="'+esc(e.name)+'" class="'+(tab===t?"active":"")+'">'+t+"</button>").join("")+'</div><div class="wrap">';
   if(tab==="about"){const lib=!e.picture?libEntryFor(e.name):null;
     if(!libData&&(LIB_MAP[e.name]||e.name))loadLibrary();
-    html+=(lib?libAboutHTML(lib):"")+(e.picture?'<img class="bigpic" src="'+e.picture+'" alt="">':'<div class="card" style="text-align:center;padding:36px"><span class="avatar" style="width:84px;height:84px;font-size:38px;margin:auto">'+esc(e.name.charAt(0))+'</span><p class="muted">No picture/GIF yet — add one via Edit</p></div>')+
+    html+=(lib?libAboutHTML(lib):"")+(e.picture?'<img class="bigpic" src="\'+esc(e.picture)+\'" alt="">':'<div class="card" style="text-align:center;padding:36px"><span class="avatar" style="width:84px;height:84px;font-size:38px;margin:auto">'+esc(e.name.charAt(0))+'</span><p class="muted">No picture/GIF yet — add one via Edit</p></div>')+
     (e.note?'<div class="notebar">'+esc(e.note)+"</div>":"")+
      (lib?"":"<h3 class='sec'>Instructions</h3>")+(e.instructions?'<div style="white-space:pre-wrap;line-height:1.5">'+esc(e.instructions)+"</div>":(lib?"":'<p class="muted">No instructions yet.</p>'))+
     "<h3 class='sec'>Body part</h3><p>"+esc(e.bodyPart)+"</p><h3 class='sec'>Category</h3><p>"+esc(e.category)+"</p>"+
@@ -1061,7 +1064,7 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>'+(d.id?"Edit":"Create")+' exercise</h1><button class="finishbtn" data-action="save-exercise">SAVE</button></div><div class="wrap">'+
    '<label class="fl">Name</label><input id="ex-name" value="'+esc(d.name)+'">'+
   '<label class="fl">Icon image (best 256×256) · repo file: assets/icons/'+iconSlug(d.name)+'.svg</label>'+
-  (d.iconImg?'<div class="row"><span class="avatar" style="width:64px;height:64px"><img src="'+d.iconImg+'"></span><button class="btn secondary" data-action="remove-exercise-icon" style="width:auto">Remove icon</button></div>':"")+
+  (d.iconImg?'<div class="row"><span class="avatar" style="width:64px;height:64px"><img src="\'+esc(d.iconImg)+\'"></span><button class="btn secondary" data-action="remove-exercise-icon" style="width:auto">Remove icon</button></div>':"")+
   '<input type="file" id="ex-iconfile" accept="image/*,.ico,.png,.webp,.svg">'+
    '<label class="fl">Body part</label>'+sel("ex-bodypart",d.bodyPart,["Chest","Back","Shoulders","Arms","Legs","Core","Cardio","Other"])+
    '<label class="fl">Category / equipment</label>'+sel("ex-category",d.category,["Barbell","Dumbbell","Cable","Machine","Kettlebell","Bodyweight","Band","Other"])+
@@ -1073,7 +1076,7 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
    '<div class="switchrow"><span>Abs Timer (⏱ clock in workout)</span><input type="checkbox" class="sw" id="ex-usetimer" '+(d.useTimer?"checked":"")+'></div>'+
    '<label class="fl">Personal note</label><input id="ex-note" value="'+esc(d.note)+'" placeholder="e.g. light -5 (8-12)">'+
    '<label class="fl">Instructions</label><textarea id="ex-instructions" rows="5">'+esc(d.instructions)+"</textarea>"+
-   '<label class="fl">Picture / GIF</label>'+(d.picture?'<img class="bigpic" src="'+d.picture+'"><button class="btn secondary" data-action="remove-exercise-pic" style="margin:8px 0">Remove picture</button>':"")+
+   '<label class="fl">Picture / GIF</label>'+(d.picture?'<img class="bigpic" src="\'+esc(d.picture)+\'"><button class="btn secondary" data-action="remove-exercise-pic" style="margin:8px 0">Remove picture</button>':"")+
    '<input type="file" id="ex-picture" accept="image/*,.gif">'+
    '<div class="switchrow"><span>Archived / hidden</span><input type="checkbox" class="sw" id="ex-archived" '+(d.archived?"checked":"")+'></div>'+
    (d.id?'<button class="btn secondary" data-action="duplicate-exercise" style="margin-top:12px">Duplicate exercise</button>':"")+"</div>";}
@@ -1111,8 +1114,8 @@ const METRIC_LABEL={volume:"TOTAL VOLUME (KG)",oneRM:"BEST SET (EST. 1RM)",maxwe
    Chronic = capacity: as it grows, same absolute load = lower ratio = tolerates more. */
 function sessionLoad(w){let vol=0,sets=0;
   for(const ex of w.exercises){const e=exByName(ex.name);const bw=state.settings.bodyweight||80;
-    for(const s of ex.sets){if(s.type==="W")continue;sets++;
-      const wt=s.weight>0?s.weight:(e&&(e.type==="bodyweight"||e.type==="added")?bw+(s.weight||0):0);
+    for(const s of ex.sets){if(s.type==="warmup")continue;sets++;
+      const wt=(e&&(e.type==="bodyweight"||e.type==="added"))?bw+(s.weight||0):(s.weight||0);
       vol+=wt*(s.reps||0)+(s.seconds||0)*bw*0.02;}}
   return vol/1000+sets*0.15;}
 function bodyLoad(){const byDay={};
@@ -1136,8 +1139,8 @@ function muscleSummary(){const since=Date.now()-7*864e5;const map={};
   for(const w of state.workouts){if(new Date(w.date).getTime()<since)continue;
     for(const ex of w.exercises){const e=exByName(ex.name);const bp=e?e.bodyPart:"Other";
       map[bp]=map[bp]||{sets:0,vol:0};
-      for(const s of ex.sets){if(s.type==="W")continue;map[bp].sets++;
-        map[bp].vol+=(s.weight>0?s.weight:(state.settings.bodyweight||80))*(s.reps||0);}}}
+      for(const s of ex.sets){if(s.type==="warmup")continue;map[bp].sets++;
+        map[bp].vol+=((e&&(e.type==="bodyweight"||e.type==="added"))?(state.settings.bodyweight||80)+(s.weight||0):(s.weight||0))*(s.reps||0);}}}
   return Object.entries(map).sort((a,b)=>b[1].sets-a[1].sets);}
 function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
   const cols=["","#4ade80","#a3e635","#facc15","#fb923c","#f87171"];
@@ -1196,6 +1199,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.21.0":["Code review fixes: backup/data safety, service worker, recovery, body load, manifest"],
  "v0.20.2":["Fixed splash/recovery dialog error","UI errors can no longer be mistaken for corrupt data"],
  "v0.20.1":["Help section in Settings: profile, token, import, backup steps"],
  "v0.20.0":["Data safety fix: updates can never overwrite saved data","Recovery screen if saved data cannot be read","Newest copy wins between device stores"],
@@ -1215,7 +1219,7 @@ const WHATS_NEW={
 function maybeUpdateSplash(){
   let seen=null;try{seen=localStorage.getItem("gymSeenVersion");}catch(e){}
   if(seen===APP_VERSION)return;
-  try{localStorage.setItem("gymSeenVersion",APP_VERSION);}catch(e){}
+  window.__splashVersion=APP_VERSION;
   if(!seen&&!(state&&state.workouts&&state.workouts.length)&&!ghCfg().token)return; /* first install: no splash */
   const items=WHATS_NEW[APP_VERSION]||["Improvements and fixes"];
   openModal('<div style="text-align:center;padding:8px 4px">'+
@@ -1229,7 +1233,7 @@ function maybeUpdateSplash(){
 
 function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class="iconbtn" data-action="open-settings">⚙</button></div><div class="wrap">'+
   '<div class="profilehead"><span class="avatarwrap"><span class="avatar">'+
-    (state.settings.avatar?'<img src="'+state.settings.avatar+'" alt="">':esc(state.settings.name.charAt(0)))+
+    (state.settings.avatar?'<img src="\'+esc(state.settings.avatar)+\'" alt="">':esc(state.settings.name.charAt(0)))+
     '</span><button class="avatarbadge" data-action="change-avatar" title="Change profile picture">✎</button></span>'+
     '<span><div class="pname">'+esc(state.settings.name)+'</div>'+
     '<div class="pstats"><span class="chip">'+state.workouts.length+' workouts</span>'+
@@ -1325,7 +1329,7 @@ function ghSchedule(){const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)ret
   const today=new Date().toISOString().slice(0,10);
   if(ghLastFor(c,ghPath()).slice(0,10)===today)return; /* once a day, per profile */
   clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghBackup(true),8000);}
-async function ghBackup(auto){const c=ghCfg();
+async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery active — restore first, backup blocked");return;}const c=ghCfg();const snapProfile=currentProfileId();const snapJson=JSON.stringify(state);
   if(!c.token){if(!auto)toast("Paste a GitHub token first");return;}
   if(ghBusy)return;ghBusy=true;
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups",path=ghPath();
@@ -1337,7 +1341,7 @@ async function ghBackup(auto){const c=ghCfg();
     if(g.ok){sha=(await g.json()).sha;}
     else if(g.status!==404)throw new Error("GitHub "+g.status);
     const body={message:"Gym backup "+path+" "+new Date().toISOString()+" [skip netlify]",
-      content:b64utf8(JSON.stringify(state))};
+      content:b64utf8(snapJson)};
     if(sha)body.sha=sha;
     const r=await fetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
     if(!r.ok)throw new Error("GitHub "+r.status);
@@ -1356,7 +1360,12 @@ async function ghRestore(){const c=ghCfg();
     const r=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path,
       {headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github.raw+json"}});
     if(!r.ok)throw new Error("GitHub "+r.status);
-    state=JSON.parse(await r.text());migrateState();save();
+    const data=JSON.parse(await r.text());
+    if(!data||!Array.isArray(data.workouts)||!Array.isArray(data.exercises))throw new Error("Backup file is not valid app data");
+    data.templates=Array.isArray(data.templates)?data.templates:[];
+    data.measurements=Array.isArray(data.measurements)?data.measurements:[];
+    data.settings=data.settings||{};
+    state=data;migrateState();window.__recoveryRaw=null;saveError="";save();
     view={tab:"profile",screen:null,params:{}};render();toast("Restored from GitHub");
   }catch(e){toast("Restore failed: "+(e&&e.message||e));}}
 function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
@@ -1539,7 +1548,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       else{templateDraft=null;exerciseDraft=null;view={tab:view.tab,screen:null,params:{}};}
       render();break;
     case "modal-back":if(ev.target===el)closeModal();break;
-    case "modal-close":closeModal();break;
+    case "modal-close":if(window.__splashVersion){try{localStorage.setItem("gymSeenVersion",window.__splashVersion);}catch(e){}window.__splashVersion=null;}closeModal();break;
     case "confirm-yes":{const h=confirmHandler;confirmHandler=null;closeModal();if(h)h();break;}
     case "start-empty":if(state.live){view.screen="live";render();toast("Workout already in progress");}else startWorkout("Workout",null,[]);break;
     case "open-template":view={tab:"workout",screen:"template",params:{id}};render();break;
@@ -1560,7 +1569,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "delete-template":confirmHandler=()=>{state.templates=state.templates.filter(x=>x.id!==id);templateDraft=null;save();view={tab:"workout",screen:null,params:{}};render();};
       confirmModal("Delete this template?","Delete","");break;
     case "save-template":{templateDraft.name=$("#tpl-name").value.trim()||"Template";
-      if(templateDraft.id){const i=state.templates.findIndex(x=>x.id===templateDraft.id);state.templates[i]=templateDraft;}
+      if(templateDraft.id){const i=state.templates.findIndex(x=>x.id===templateDraft.id);if(i<0)state.templates.push(templateDraft);else state.templates[i]=templateDraft;}
       else{templateDraft.id=uid();state.templates.push(templateDraft);}
       save();const tid=templateDraft.id;templateDraft=null;view={tab:"workout",screen:"template",params:{id:tid}};render();break;}
     case "tpl-sets":templateDraft.name=$("#tpl-name").value;templateDraft.exercises[+el.dataset.i].sets=Math.max(1,templateDraft.exercises[+el.dataset.i].sets+(+el.dataset.d));render();break;
@@ -1742,7 +1751,8 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       toast(id==="local"?"Local backup only — data stays on this phone":"Cloud backup via GitHub");break;}
     case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":ghSaveCfgFromUI();ghBackup(false);break;
-    case "gh-restore":ghSaveCfgFromUI();window.__recoveryRaw=null;ghRestore();break;
+    case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
+    case "recovery-continue":try{localStorage.setItem(profileKey()+":recovery-raw",window.__recoveryRaw||"");}catch(e){}window.__recoveryRaw=null;saveError="";closeModal();save();render();break;
     case "export-raw":download("gym-app-raw-recovery.json",window.__recoveryRaw||"{}","application/json");break;
     case "change-avatar":document.getElementById("avatar-file").click();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
