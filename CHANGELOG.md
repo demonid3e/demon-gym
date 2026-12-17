@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.19
+- Rest notification shows current exercise and set
+
 ## v0.23.18
 - Update Template suggestion toggle off by default
 

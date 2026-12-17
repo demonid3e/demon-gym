@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.18";
+const APP_VERSION="v0.23.19";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -640,8 +640,30 @@ function mediaRest(on){
   }catch(e){}
 }
 
-function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};mediaRest(true);renderOverlay();}
-function stopRest(){restTimer=null;mediaRest(false);renderOverlay();}
+
+function restNotification(on){
+  try{
+    if(!("serviceWorker" in navigator)||!("Notification" in window))return;
+    if(on){
+      const show=()=>{
+        let title="Rest timer",sub="";
+        if(state.live&&state.live.exercises){
+          const ex=state.live.exercises.find(e=>e.sets.some(s=>!s.done))||state.live.exercises[state.live.exercises.length-1];
+          if(ex){title=ex.name;const done=ex.sets.filter(s=>s.done).length;const last=ex.sets.filter(s=>s.done).pop();
+            sub=(last?((last.weight?last.weight+" kg × ":"")+(last.reps||last.time||"")+" · "):"")+"set "+Math.min(done+1,ex.sets.length)+" of "+ex.sets.length;}
+        }
+        navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body:sub+" · resting",tag:"gym-rest",silent:true,icon:"icon-192.png"})).catch(()=>{});
+      };
+      if(Notification.permission==="granted")show();
+      else if(Notification.permission==="default")Notification.requestPermission().then(p=>{if(p==="granted")show();});
+    }else{
+      navigator.serviceWorker.ready.then(reg=>reg.getNotifications({tag:"gym-rest"})).then(ns=>ns.forEach(n=>n.close())).catch(()=>{});
+    }
+  }catch(e){}
+}
+
+function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};mediaRest(true);restNotification(true);renderOverlay();}
+function stopRest(){restTimer=null;mediaRest(false);restNotification(false);renderOverlay();}
 let beepAudio=null;
 function makeWav(freq,dur){const sr=22050,n=Math.floor(sr*dur),buf=new Int16Array(n);
   for(let i=0;i<n;i++)buf[i]=Math.sin(2*Math.PI*freq*i/sr)*12000*Math.min(1,(n-i)/800);
@@ -1314,6 +1336,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.19":["Rest notification shows current exercise and set"],
  "v0.23.18":["Update Template suggestion toggle off by default"],
  "v0.23.17":["Media notification: longer inaudible loop Chrome accepts"],
  "v0.23.16":["Check for updates compares live version, reloads when newer"],
