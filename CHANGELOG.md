@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.26
+- Russian translation covers Settings
+
 ## v0.23.25
 - Language choice English/Russian, English default
 
