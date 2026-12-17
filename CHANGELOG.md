@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.9
+- Fix backup: currentProfileId is a variable, not a function
+
 ## v0.23.8
 - Backup button immediate feedback and error reporting
 
