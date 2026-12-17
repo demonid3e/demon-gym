@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.12";
+const APP_VERSION="v0.23.13";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -813,13 +813,23 @@ function greyValue(ex,si,field){/* nearest row above with a real value drives gr
   for(let i=si-1;i>=0;i--)if(ex.sets[i][field]!=null)return ex.sets[i][field];
   return null;}
 function propagateField(ex,field){}
+
+let _tickEl=null;
+function tickSound(){
+  if(state&&state.settings&&state.settings.sound===false)return;
+  try{
+    if(!_tickEl){_tickEl=new Audio(makeBeepSrc(520,0.12,0.5));_tickEl.preload="auto";}
+    _tickEl.currentTime=0;_tickEl.play().catch(()=>{});
+  }catch(e){}
+}
+
 function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];const e=exById(ex.exerciseId);const type=e?e.type:"weighted";
   if(s.done){s.done=false;save();render();return;}
   const prev=previousSets(ex.name,w.templateId)[si];
   if(s.weight==null){const g=greyValue(ex,si,"weight");s.weight=g!=null?g:(prev?prev.weight:null);}
   if(type==="timed"){if(s.seconds==null){const g=greyValue(ex,si,"seconds");s.seconds=g!=null?g:(prev?prev.seconds:null);}}
   else if(s.reps==null){const g=greyValue(ex,si,"reps");s.reps=g!=null?g:(prev?prev.reps:null);}
-  s.done=true;if(si===0){propagateField(ex,"weight");propagateField(ex,"reps");propagateField(ex,"seconds");}
+  s.done=true;tickSound();if(si===0){propagateField(ex,"weight");propagateField(ex,"reps");propagateField(ex,"seconds");}
   save();render();
   if(isLastInGroup(ei))startRest(liveRestFor(ex));else toast("Superset: next exercise");}
 function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
@@ -1265,6 +1275,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.13":["Warm confirmation sound when a set is ticked"],
  "v0.23.12":["Knock sound preloaded, less lag"],
  "v0.23.11":["Responsive scaling for narrower phones"],
  "v0.23.10":["Backup sha via directory listing (files over 1 MB), GitHub error detail shown"],

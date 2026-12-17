@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.13
+- Warm confirmation sound when a set is ticked
+
 ## v0.23.12
 - Knock sound preloaded, less lag
 
