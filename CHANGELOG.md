@@ -1,5 +1,9 @@
 # The Gym — Changelog
 
+## v0.23.29
+- Russian translation covers all screens (history, exercises, measure, menus, backup)
+- Exercise names stay English; dates in Russian
+
 ## v0.23.28
 - Russian Help/setup instructions translated
 
