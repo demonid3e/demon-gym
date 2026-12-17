@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.27
+- Russian context translations, profile/dashboard covered
+
 ## v0.23.26
 - Russian translation covers Settings
 
