@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.22";
+const APP_VERSION="v0.23.23";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1340,6 +1340,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.23":["Local snapshot backup after workout when Cloud not selected"],
  "v0.23.22":["Cloud backup after every completed workout, offline retry queue"],
  "v0.23.21":["App name is The Gym"],
  "v0.23.20":["Wider time input column"],
@@ -1565,7 +1566,13 @@ function ghFetch(url,opts){const ctl=("AbortController" in window)?new AbortCont
   return fetch(url,Object.assign({},opts,ctl?{signal:ctl.signal}:{})).finally(()=>{if(timer)clearTimeout(timer);});}
 
 function ghBackupAfterWorkout(){
-  const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)return;
+  const c=ghCfg();
+  if(c.mode==="local"||!c.token){
+    try{localStorage.setItem("gymLocalBackup",JSON.stringify({at:new Date().toISOString(),profile:currentProfileId,data:state}));
+      toast("Backed up locally ✓");}catch(e){toast("Local backup failed: "+e.message);}
+    return;
+  }
+  if(!c.auto)return;
   try{localStorage.setItem("gymBackupPending","1");}catch(e){}
   ghBackup(false).then(()=>{
     const c2=ghCfg();

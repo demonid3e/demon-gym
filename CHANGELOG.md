@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.23
+- Local snapshot backup after workout when Cloud not selected
+
 ## v0.23.22
 - Cloud backup after every completed workout, offline retry queue
 
