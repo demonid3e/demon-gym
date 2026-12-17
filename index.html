@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.24";
+const APP_VERSION="v0.23.25";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -448,7 +448,7 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
  ["forearmL","Left forearm","cm"],["forearmR","Right forearm","cm"],["waist","Waist","cm"],["hips","Hips","cm"],
  ["thighL","Left thigh","cm"],["thighR","Right thigh","cm"],["calfL","Left calf","cm"],["calfR","Right calf","cm"]];
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -727,6 +727,22 @@ function attachSentinel(){const sen=document.getElementById("ex-sentinel");
       const c=document.getElementById("exercise-list");if(c)c.innerHTML=exerciseListHTML();
       attachSentinel();}},{rootMargin:"400px"});
     __sentinelOb.observe(sen);}}
+
+const RU_DICT={"Profile": "Профиль", "History": "История", "Workout": "Тренировка", "Exercises": "Упражнения", "Measure": "Замеры", "Settings": "Настройки", "Quick start": "Быстрый старт", "My Templates": "Мои шаблоны", "Example Templates": "Примеры шаблонов", "Start Workout": "Начать тренировку", "Finish": "Завершить", "Cancel workout": "Отменить тренировку", "CANCEL WORKOUT": "ОТМЕНИТЬ ТРЕНИРОВКУ", "+ Add exercise": "+ Добавить упражнение", "Add exercise": "Добавить упражнение", "ADD SET": "ДОБАВИТЬ ПОДХОД", "SET": "ПОДХОД", "PREVIOUS": "ПРОШЛЫЙ", "REPS": "ПОВТ.", "TIME": "ВРЕМЯ", "Search": "Поиск", "Save": "Сохранить", "Delete": "Удалить", "Edit": "Изменить", "Back": "Назад", "Close": "Закрыть", "Backup": "Резервная копия", "Local only": "Только локально", "CLOUD (GITHUB)": "ОБЛАКО (GITHUB)", "Save + Backup now": "Сохранить + копия сейчас", "Restore": "Восстановить", "Check for updates": "Проверить обновления", "Version history": "История версий", "Help — getting set up": "Помощь — настройка", "Language": "Язык", "English": "English", "Russian": "Русский", "Theme": "Тема", "Sound": "Звук", "Units & Localization": "Единицы и язык", "Weight": "Вес", "Body fat": "Жир %", "Last performed": "Последний раз", "Perform again": "Повторить", "Share": "Поделиться", "Duration": "Длительность", "Volume": "Объём", "Total weight": "Общий вес", "Rest": "Отдых", "Skip": "Пропустить", "Add set": "Добавить подход", "Create exercise": "Создать упражнение", "Archive": "Архив", "Records": "Рекорды", "Charts": "Графики", "About": "О упражнении", "Body load": "Нагрузка", "Streak": "Серия", "Workouts": "Тренировки", "Today": "Сегодня", "Cancel": "Отмена", "OK": "OK", "Update template?": "Обновить шаблон?", "Keep template as is": "Оставить шаблон", "Update template": "Обновить шаблон", "Backed up locally ✓": "Сохранено локально ✓", "Workout saved": "Тренировка сохранена"};
+function applyLanguage(){
+  const lang=(state&&state.settings&&state.settings.language)||"en";
+  document.documentElement.lang=lang;
+  if(lang!=="ru")return;
+  const walk=n=>{
+    if(n.nodeType===3){const t=n.textContent.trim();if(RU_DICT[t])n.textContent=n.textContent.replace(t,RU_DICT[t]);}
+    else if(n.nodeType===1&&n.tagName!=="SCRIPT"&&n.tagName!=="STYLE"){
+      if(n.placeholder&&RU_DICT[n.placeholder])n.placeholder=RU_DICT[n.placeholder];
+      n.childNodes.forEach(walk);
+    }
+  };
+  walk(document.body);
+}
+
 function render(){trackView();applyTheme();chartRegistry={};let html="";
   if(view.screen==="live")html=liveHTML();
   else if(view.screen==="template")html=templateDetailHTML(view.params.id);
@@ -1340,6 +1356,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.25":["Language choice English/Russian, English default"],
  "v0.23.24":["Local snapshot is per profile and restorable in Settings","Backup wording updated: cloud backup after every workout"],
  "v0.23.23":["Local snapshot backup after workout when Cloud not selected"],
  "v0.23.22":["Cloud backup after every completed workout, offline retry queue"],
@@ -1755,7 +1772,7 @@ function settingsHTML(){const s=state.settings;
   '<label class="fl">Timer increment (seconds)</label><input id="set-restincrement" inputmode="numeric" value="'+s.restIncrement+'">'+
   sw("restVibrate","Vibrate on completion")+sw("restAutoFullscreen","Auto full screen")+sw("restAutoStart","Auto start timer")+sw("restSound","Sound")+
   '<button class="btn secondary" data-action="update-all-rest" style="margin-top:12px">Update Rest Timers for all templates</button>'+
-  "<h3 class='sec'>Units &amp; Localization</h3>"+sel("weightUnit","Weight unit",[["kg","kg"],["lb","lb"]])+
+  "<h3 class='sec'>Units &amp; Localization</h3>"+sel("language","Language / Язык",[["en","English"],["ru","Русский"]])+sel("weightUnit","Weight unit",[["kg","kg"],["lb","lb"]])+
   sel("distanceUnit","Distance unit",[["km","km"],["mi","mi"]])+sel("sizeUnit","Size unit",[["cm","cm"],["in","in"]])+
   sel("firstWeekday","First weekday",[["1","Monday"],["0","Sunday"],["6","Saturday"]])+
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
@@ -2222,7 +2239,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
-  ghRetryPending();maybeUpdateSplash();});}
+  ghRetryPending();try{new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 </script>
 <script>

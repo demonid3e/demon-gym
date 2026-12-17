@@ -1,7 +1,11 @@
 # The Gym — Changelog
 
+## v0.23.25
+- Language choice English/Russian, English default
+
 ## v0.23.24
-- Local snapshot is per profile (IndexedDB) and restorable in Settings; backup wording updated
+- Local snapshot is per profile and restorable in Settings
+- Backup wording updated: cloud backup after every workout
 
 ## v0.23.23
 - Local snapshot backup after workout when Cloud not selected
