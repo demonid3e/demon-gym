@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.23";
+const APP_VERSION="v0.23.24";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1340,6 +1340,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.24":["Local snapshot is per profile and restorable in Settings","Backup wording updated: cloud backup after every workout"],
  "v0.23.23":["Local snapshot backup after workout when Cloud not selected"],
  "v0.23.22":["Cloud backup after every completed workout, offline retry queue"],
  "v0.23.21":["App name is The Gym"],
@@ -1565,11 +1566,37 @@ function ghFetch(url,opts){const ctl=("AbortController" in window)?new AbortCont
   const timer=ctl?setTimeout(()=>ctl.abort(),30000):null;
   return fetch(url,Object.assign({},opts,ctl?{signal:ctl.signal}:{})).finally(()=>{if(timer)clearTimeout(timer);});}
 
+function localBackupKey(){return "gymLocalBackup:"+currentProfileId;}
+function localBackupMeta(){try{return JSON.parse(localStorage.getItem("gymLocalBackupMeta:"+currentProfileId)||"null");}catch(e){return null;}}
+async function saveLocalSnapshot(){
+  const snap={at:new Date().toISOString(),profile:currentProfileId,data:state};
+  const raw=JSON.stringify(snap);
+  try{await idbSet(localBackupKey(),raw);}
+  catch(e){localStorage.setItem(localBackupKey(),raw);} /* throws if quota full */
+  try{localStorage.setItem("gymLocalBackupMeta:"+currentProfileId,JSON.stringify({at:snap.at}));}catch(e){}
+}
+async function restoreLocalSnapshot(){
+  let raw=null;
+  try{raw=await idbGet(localBackupKey());}catch(e){}
+  if(!raw){try{raw=localStorage.getItem(localBackupKey());}catch(e){}}
+  if(!raw){try{const legacy=localStorage.getItem("gymLocalBackup");
+    if(legacy&&JSON.parse(legacy).profile===currentProfileId)raw=legacy;}catch(e){}}
+  if(!raw){toast("No local snapshot for this profile yet — finish a workout first");return;}
+  let snap;try{snap=typeof raw==="string"?JSON.parse(raw):raw;}catch(e){toast("Local snapshot is damaged");return;}
+  const data=snap&&snap.data;
+  if(!data||!Array.isArray(data.workouts)||!Array.isArray(data.exercises)){toast("Local snapshot is not valid app data");return;}
+  const when=snap.at?snap.at.replace("T"," ").slice(0,16)+" UTC":"unknown time";
+  if(!confirm("Restore local snapshot from "+when+"? This replaces current profile data on this phone."))return;
+  data.templates=Array.isArray(data.templates)?data.templates:[];
+  data.measurements=data.measurements||{};data.settings=data.settings||{};
+  state=data;migrateState();window.__recoveryRaw=null;saveError="";save();
+  view={tab:"profile",screen:null,params:{}};render();toast("Restored local snapshot ✓");
+}
 function ghBackupAfterWorkout(){
   const c=ghCfg();
   if(c.mode==="local"||!c.token){
-    try{localStorage.setItem("gymLocalBackup",JSON.stringify({at:new Date().toISOString(),profile:currentProfileId,data:state}));
-      toast("Backed up locally ✓");}catch(e){toast("Local backup failed: "+e.message);}
+    saveLocalSnapshot().then(()=>toast("Backed up locally ✓"))
+      .catch(e=>toast("Local backup failed: "+(e&&e.message||e)));
     return;
   }
   if(!c.auto)return;
@@ -1633,10 +1660,13 @@ function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
    '<button class="btn '+(mode==="local"?"":"secondary")+'" data-action="backup-mode" data-id="local" style="flex:1">Local only</button>'+
    '<button class="btn '+(mode==="cloud"?"":"secondary")+'" data-action="backup-mode" data-id="cloud" style="flex:1">Cloud (GitHub)</button></div>';
   if(mode==="local"){
+    const meta=localBackupMeta();
     return modeRow+
      '<p class="muted small">Data stays on this phone only — no account, no cloud. '+
-     'Back up by exporting a file and keeping it somewhere safe (Files, Drive, email to yourself). '+
-     'Restore by importing that file. If the phone is lost without an exported file, the data is gone.</p>'+
+     'A local snapshot is saved automatically after every completed workout'+
+     (meta&&meta.at?' (last: '+esc(meta.at.replace("T"," ").slice(0,16))+' UTC)':'')+
+     '. For a lost/broken phone, also export a file and keep it somewhere safe (Files, Drive, email to yourself).</p>'+
+     '<button class="btn secondary" data-action="restore-local-backup" style="width:100%;margin:10px 0">Restore local snapshot</button>'+
      '<div style="display:flex;gap:8px;margin-top:10px">'+
      '<button class="btn" data-action="export-json" style="flex:1">Export backup file</button>'+
      '<button class="btn secondary" data-action="import-json" style="flex:1">Import backup file</button></div>'+
@@ -1649,7 +1679,7 @@ function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
    "<input id='gh-owner' readonly value='"+esc(c.owner||"demonid3e")+"' style='flex:1'>"+
    "<input id='gh-repo' readonly value='"+esc(c.repo||"gym-app-backups")+"' style='flex:1'></div>"+
    '<button class="btn secondary" data-action="gh-unlock" style="margin-top:8px">🔒 Unlock to edit token / repo</button>'+
-   '<div class="switchrow"><span>Auto-backup after changes<br><span class="sub">uploads '+esc(ghPath())+' once a day, first change of the day</span></span>'+
+   '<div class="switchrow"><span>Auto-backup after changes<br><span class="sub">uploads '+esc(ghPath())+' after every completed workout, and once a day after other changes</span></span>'+
    '<input type="checkbox" class="sw" id="gh-auto" '+(c.auto?"checked":"")+'></div>'+
    '<div style="display:flex;gap:8px;margin-top:10px">'+
    '<button class="btn" data-action="gh-save-backup" style="flex:1">Save + Backup now</button>'+
@@ -1685,11 +1715,11 @@ function helpHTML(){
      "(your private backups repo). The token must have access to that repo with Contents read/write. "+
      "Fields lock after saving — unlock with your PIN to edit. Never share the token.")+
    step(3,"Choose Cloud backup","Keep Backup set to Cloud (GitHub) and Auto-backup on. "+
-     "Local only is for people who do not want cloud — then export a backup file manually instead.")+
+     "Local only is for people who do not want cloud — a snapshot is then saved on the phone after every workout, restorable in Settings; export a file too for phone loss.")+
    step(4,"Import or restore your data","Existing cloud backup: tap Restore. Coming from another app: import its CSV in Data management. "+
      "Warning: Restore replaces the data currently on this phone for this profile.")+
    step(5,"Back up and verify","Tap Save + Backup now. Check the last-backup time updates and backups/&lt;your-name&gt;.json appears in the private repo. "+
-     "After that, backup runs once a day automatically, and immediately whenever your PIN is created or changed.")+
+     "After that, backup runs after every completed workout (queued and retried if offline), once a day after other changes, and immediately whenever your PIN is created or changed.")+
    '<p class="muted small" style="margin-top:10px">Every backup version is kept in the repo history, so an older backup can always be recovered.</p>';
 }
 
@@ -2036,6 +2066,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "gh-unlock":ghUnlock();break;
     case "gh-save-backup":toast("Backup button tapped");try{ghSaveCfgFromUI();}catch(e){toast("Config error: "+e.message);break;}ghBackup(false).catch(e=>toast("Backup error: "+(e&&e.message||e)));break;
     case "gh-restore":ghSaveCfgFromUI();ghRestore();break;
+    case "restore-local-backup":restoreLocalSnapshot();break;
     case "recovery-continue":try{localStorage.setItem(profileKey()+":recovery-raw",window.__recoveryRaw||"");}catch(e){}window.__recoveryRaw=null;saveError="";closeModal();save();render();break;
     case "export-raw":download("gym-app-raw-recovery.json",window.__recoveryRaw||"{}","application/json");break;
     case "change-avatar":document.getElementById("avatar-file").click();break;

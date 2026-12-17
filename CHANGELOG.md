@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.24
+- Local snapshot is per profile (IndexedDB) and restorable in Settings; backup wording updated
+
 ## v0.23.23
 - Local snapshot backup after workout when Cloud not selected
 
