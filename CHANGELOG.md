@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.20
+- Wider time input column
+
 ## v0.23.19
 - Rest notification shows current exercise and set
 

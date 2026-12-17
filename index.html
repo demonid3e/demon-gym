@@ -245,6 +245,8 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
   body{font-size:14px}
   table.sets th{font-size:10px}
 }
+
+table.sets td input[data-field="time"]{min-width:64px}
 </style>
 </head>
 <body>
@@ -254,7 +256,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.19";
+const APP_VERSION="v0.23.20";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -837,7 +839,7 @@ function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live w
     if(ex.name==="Ab Wheel")html+='<label class="fl">Extension (cm)</label><input data-note-ei="'+ei+'" value="'+esc(ex.note)+'" placeholder="e.g. 126cm">';
     else if(ex.note)html+='<div class="notebar">'+esc(ex.note)+"</div>";
     const wHead=type==="weighted"?weightUnitLabel().toUpperCase():"(+"+weightUnitLabel().toUpperCase()+")";
-    html+='<table class="sets"><tr><th>SET</th><th>PREVIOUS</th><th>'+wHead+"</th><th>"+(type==="timed"?"TIME":"REPS")+"</th><th>✓</th></tr>";
+    html+='<table class="sets"><colgroup><col style="width:9%"><col style="width:24%"><col style="width:27%"><col style="width:26%"><col style="width:14%"></colgroup><tr><th>SET</th><th>PREVIOUS</th><th>'+wHead+"</th><th>"+(type==="timed"?"TIME":"REPS")+"</th><th>✓</th></tr>";
     ex.sets.forEach((s,si)=>{const p=prev[si];const locked=s.done&&state.settings.lockCompleted;
       const setLabel=s.type==="warmup"?"W":s.type==="failure"?"F":s.type==="drop"?"D":String(si+1);
       const swipeOpen=swipedSet&&swipedSet.ei===ei&&swipedSet.si===si;
@@ -1336,6 +1338,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.20":["Wider time input column"],
  "v0.23.19":["Rest notification shows current exercise and set"],
  "v0.23.18":["Update Template suggestion toggle off by default"],
  "v0.23.17":["Media notification: longer inaudible loop Chrome accepts"],
