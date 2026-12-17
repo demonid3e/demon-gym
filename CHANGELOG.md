@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.18
+- Update Template suggestion toggle off by default
+
 ## v0.23.17
 - Media notification: longer inaudible loop Chrome accepts
 

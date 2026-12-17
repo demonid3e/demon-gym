@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.17";
+const APP_VERSION="v0.23.18";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -446,7 +446,7 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
  ["forearmL","Left forearm","cm"],["forearmR","Right forearm","cm"],["waist","Waist","cm"],["hips","Hips","cm"],
  ["thighL","Left thigh","cm"],["thighR","Right thigh","cm"],["calfL","Left calf","cm"],["calfR","Right calf","cm"]];
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:true,deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -1314,6 +1314,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.18":["Update Template suggestion toggle off by default"],
  "v0.23.17":["Media notification: longer inaudible loop Chrome accepts"],
  "v0.23.16":["Check for updates compares live version, reloads when newer"],
  "v0.23.15":["Rest timer background media notification with current exercise"],
@@ -2138,7 +2139,8 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
     const l=$("#exercise-list");if(l){l.innerHTML=exerciseListHTML();attachSentinel();}}
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
-if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();maybeUpdateSplash();});}
+if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
+  maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 </script>
 <script>
