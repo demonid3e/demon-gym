@@ -1,4 +1,4 @@
-# Demon Gym
+# The Gym
 
 A free, offline-first gym logging PWA — a workout tracker reworked
 from the ground up, with extra tools built in. No account, no ads, no server: your data lives on your

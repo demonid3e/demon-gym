@@ -1,4 +1,7 @@
-# Demon Gym — Changelog
+# The Gym — Changelog
+
+## v0.23.21
+- App name is The Gym
 
 ## v0.23.20
 - Wider time input column

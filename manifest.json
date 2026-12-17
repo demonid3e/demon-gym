@@ -1,6 +1,6 @@
 {
-  "name": "Demon Gym",
-  "short_name": "Demon Gym",
+  "name": "The Gym",
+  "short_name": "The Gym",
   "description": "Offline-first gym logging with Abs Timer, plate calculator and body load, reworked from the ground up",
   "start_url": ".",
   "scope": ".",

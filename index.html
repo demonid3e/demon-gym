@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.20";
+const APP_VERSION="v0.23.21";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -632,7 +632,7 @@ function mediaRest(on){
           sub=(last?((last.weight?last.weight+" kg × ":"")+(last.reps||last.time||"")+" · "):"")+"set "+Math.min(done+1,ex.sets.length)+" of "+ex.sets.length;}
       }
       if("mediaSession" in navigator){
-        navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:sub,album:"Demon Gym — rest"});
+        navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:sub,album:"The Gym — rest"});
         navigator.mediaSession.playbackState="playing";try{navigator.mediaSession.setPositionState({duration:30,playbackRate:1,position:0});}catch(e){}
       }
     }else{
@@ -1338,6 +1338,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.21":["App name is The Gym"],
  "v0.23.20":["Wider time input column"],
  "v0.23.19":["Rest notification shows current exercise and set"],
  "v0.23.18":["Update Template suggestion toggle off by default"],
@@ -1712,7 +1713,7 @@ function settingsHTML(){const s=state.settings;
   '<button class="menuitem" data-action="import-json">Import full backup (JSON)</button>'+
   '<button class="menuitem" data-action="export-measurements">Export measurements data</button>'+
   '<button class="btn secondary" data-action="check-update" style="margin-top:14px">Check for updates</button>'+
-  '<p class="muted small" style="margin-top:18px">Demon Gym '+APP_VERSION+' · auto-checks hourly · Health Connect is not available in a web app.</p>'+
+  '<p class="muted small" style="margin-top:18px">The Gym '+APP_VERSION+' · auto-checks hourly · Health Connect is not available in a web app.</p>'+
   '<input type="file" id="file-csv" style="display:none"><input type="file" id="file-json" style="display:none">'+
   "</div>";}
 function download(filename,text,type){const a=document.createElement("a");
