@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.12
+- Knock sound preloaded, less lag
+
 ## v0.23.11
 - Responsive scaling for narrower phones
 
