@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.13";
+const APP_VERSION="v0.23.14";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -814,11 +814,25 @@ function greyValue(ex,si,field){/* nearest row above with a real value drives gr
   return null;}
 function propagateField(ex,field){}
 
+
+function warmToneSrc(){
+  const sr=22050,dur=0.14,n=Math.floor(sr*dur),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+  ws(0,"RIFF");v.setUint32(4,36+n*2,true);ws(8,"WAVEfmt ");v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=i/sr,env=Math.exp(-t*28);
+    const s2=(Math.sin(2*Math.PI*440*t)*0.7+Math.sin(2*Math.PI*660*t)*0.3)*env*0.6;
+    v.setInt16(44+i*2,Math.max(-1,Math.min(1,s2))*32767,true);}
+  let bin="";const bytes=new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+  return "data:audio/wav;base64,"+btoa(bin);
+}
 let _tickEl=null;
 function tickSound(){
   if(state&&state.settings&&state.settings.sound===false)return;
   try{
-    if(!_tickEl){_tickEl=new Audio(makeBeepSrc(520,0.12,0.5));_tickEl.preload="auto";}
+    if(!_tickEl){_tickEl=new Audio(warmToneSrc());_tickEl.preload="auto";}
     _tickEl.currentTime=0;_tickEl.play().catch(()=>{});
   }catch(e){}
 }
@@ -1275,6 +1289,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.14":["Tick sound generator in main scope"],
  "v0.23.13":["Warm confirmation sound when a set is ticked"],
  "v0.23.12":["Knock sound preloaded, less lag"],
  "v0.23.11":["Responsive scaling for narrower phones"],

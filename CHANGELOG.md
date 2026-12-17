@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.14
+- Tick sound generator in main scope
+
 ## v0.23.13
 - Warm confirmation sound when a set is ticked
 
