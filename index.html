@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.16";
+const APP_VERSION="v0.23.17";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -620,7 +620,7 @@ let _silentEl=null;
 function mediaRest(on){
   try{
     if(on){
-      if(!_silentEl){_silentEl=new Audio(makeWav(1,1));_silentEl.loop=true;_silentEl.volume=0.01;}
+      if(!_silentEl){_silentEl=new Audio(makeWav(1,30));_silentEl.loop=true;_silentEl.volume=1;}
       _silentEl.play().catch(()=>{});
       let title="Rest timer",sub="";
       if(state.live&&state.live.exercises){
@@ -631,7 +631,7 @@ function mediaRest(on){
       }
       if("mediaSession" in navigator){
         navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:sub,album:"Demon Gym — rest"});
-        navigator.mediaSession.playbackState="playing";
+        navigator.mediaSession.playbackState="playing";try{navigator.mediaSession.setPositionState({duration:30,playbackRate:1,position:0});}catch(e){}
       }
     }else{
       if(_silentEl)_silentEl.pause();
@@ -1314,6 +1314,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.17":["Media notification: longer inaudible loop Chrome accepts"],
  "v0.23.16":["Check for updates compares live version, reloads when newer"],
  "v0.23.15":["Rest timer background media notification with current exercise"],
  "v0.23.14":["Tick sound generator in main scope"],

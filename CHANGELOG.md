@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.17
+- Media notification: longer inaudible loop Chrome accepts
+
 ## v0.23.16
 - Check for updates compares live version, reloads when newer
 
