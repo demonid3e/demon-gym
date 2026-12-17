@@ -228,6 +228,23 @@ html[data-theme="light"] .setrow input{background:#eef1fb}
 html[data-theme="light"] h2.big{background:linear-gradient(90deg,#141b3d,#3d5bff);-webkit-background-clip:text;background-clip:text}
 html[data-theme="light"] .bottomnav button.active{color:#141b3d}
 html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#141b3d}
+
+/* device-responsive scaling */
+html,body{overflow-x:hidden;max-width:100vw}
+table.sets{width:100%;table-layout:fixed}
+table.sets td,table.sets th{padding-left:2px;padding-right:2px;overflow:hidden}
+table.sets input{width:100%;min-width:0;box-sizing:border-box;font-size:clamp(14px,4.5vw,18px)}
+table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
+@media (max-width:400px){
+  body{font-size:15px}
+  .topbar h1,.topbar .title{font-size:19px}
+  table.sets th{font-size:11px}
+  button{font-size:15px}
+}
+@media (max-width:340px){
+  body{font-size:14px}
+  table.sets th{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -237,7 +254,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.10";
+const APP_VERSION="v0.23.11";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1264,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.11":["Responsive scaling for narrower phones"],
  "v0.23.10":["Backup sha via directory listing (files over 1 MB), GitHub error detail shown"],
  "v0.23.9":["Fix backup: currentProfileId is a variable, not a function"],
  "v0.23.8":["Backup button immediate feedback and error reporting"],

@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.11
+- Responsive scaling for narrower phones
+
 ## v0.23.10
 - Backup sha via directory listing (files over 1 MB), GitHub error detail shown
 
