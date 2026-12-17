@@ -1,4 +1,4 @@
-const CACHE="gym-app-v0.23.7";
+const CACHE="gym-app-v0.23.8";
 const ICON_CACHE="gym-icons-v1";
 const ASSETS=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png","./exercises-db.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
