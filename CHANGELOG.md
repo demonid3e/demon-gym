@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.10
+- Backup sha via directory listing (files over 1 MB), GitHub error detail shown
+
 ## v0.23.9
 - Fix backup: currentProfileId is a variable, not a function
 

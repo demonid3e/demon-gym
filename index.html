@@ -237,7 +237,7 @@ html[data-theme="light"] .btn.secondary{background:rgba(61,91,255,.12);color:#14
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.9";
+const APP_VERSION="v0.23.10";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1247,6 +1247,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.10":["Backup sha via directory listing (files over 1 MB), GitHub error detail shown"],
  "v0.23.9":["Fix backup: currentProfileId is a variable, not a function"],
  "v0.23.8":["Backup button immediate feedback and error reporting"],
  "v0.23.7":["Backup always shows status — no more silent blank"],
@@ -1389,7 +1390,7 @@ async function fetchBackupFor(name){const c=ghCfg();if(!c.token)return null;
   const r=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path,
     {headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github.raw+json"}});
   if(r.status===404)return null;
-  if(!r.ok)throw new Error("GitHub "+r.status);
+  if(!r.ok){let msg="";try{msg=(await r.json()).message||"";}catch(e){}throw new Error("GitHub "+r.status+" "+msg);}
   return JSON.parse(await r.text());}
 async function addProfile(){const name=prompt("Profile name (e.g. wife's name)");if(!name)return;
   const clean=name.trim();
@@ -1468,9 +1469,10 @@ async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery 
   if(!auto){toast("Backing up to GitHub…");if(view.screen==="settings")render();}
   try{
     let sha=null;
-    const g=await ghFetch(url,{headers});
-    if(g.ok){sha=(await g.json()).sha;}
-    else if(g.status!==404)throw new Error("GitHub "+g.status);
+    const dirUrl=url.slice(0,url.lastIndexOf("/"));
+    const g=await ghFetch(dirUrl,{headers});
+    if(g.ok){const list=await g.json();const hit=Array.isArray(list)&&list.find(x=>x.path===path);if(hit)sha=hit.sha;}
+    else if(g.status!==404){let msg="";try{msg=(await g.json()).message||"";}catch(e){}throw new Error("GitHub "+g.status+" "+msg);}
     const body={message:"Gym backup "+path+" "+new Date().toISOString()+" [skip netlify]",
       content:b64utf8(snapJson)};
     if(sha)body.sha=sha;
