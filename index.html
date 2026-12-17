@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.21";
+const APP_VERSION="v0.23.22";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -914,7 +914,9 @@ function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
   if(changedTemplate){pendingTemplateUpdate=saved;
     openModal("<h3>Update template?</h3><p class='muted'>Template changed during workout.</p>"+
      '<button class="btn" data-action="update-template-from-live" data-id="'+w.templateId+'">Update template</button>'+
-     '<button class="btn secondary" data-action="modal-close" style="margin-top:10px">Keep template as is</button>');}}
+     '<button class="btn secondary" data-action="modal-close" style="margin-top:10px">Keep template as is</button>');}
+  ghBackupAfterWorkout();
+}
 let pendingTemplateUpdate=null;let swipedSet=null;
 function templateChanged(w){const t=state.templates.find(x=>x.id===w.templateId);if(!t)return false;
   if(t.exercises.length!==w.exercises.length)return true;
@@ -1338,6 +1340,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.22":["Cloud backup after every completed workout, offline retry queue"],
  "v0.23.21":["App name is The Gym"],
  "v0.23.20":["Wider time input column"],
  "v0.23.19":["Rest notification shows current exercise and set"],
@@ -1560,6 +1563,20 @@ function ghSchedule(){const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)ret
 function ghFetch(url,opts){const ctl=("AbortController" in window)?new AbortController():null;
   const timer=ctl?setTimeout(()=>ctl.abort(),30000):null;
   return fetch(url,Object.assign({},opts,ctl?{signal:ctl.signal}:{})).finally(()=>{if(timer)clearTimeout(timer);});}
+
+function ghBackupAfterWorkout(){
+  const c=ghCfg();if(c.mode==="local"||!c.token||!c.auto)return;
+  try{localStorage.setItem("gymBackupPending","1");}catch(e){}
+  ghBackup(false).then(()=>{
+    const c2=ghCfg();
+    if(c2.status&&c2.status.indexOf("Backed up")===0){try{localStorage.removeItem("gymBackupPending");}catch(e){}}
+  }).catch(()=>{});
+}
+function ghRetryPending(){
+  try{if(localStorage.getItem("gymBackupPending"))ghBackupAfterWorkout();}catch(e){}
+}
+window.addEventListener("online",ghRetryPending);
+
 async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery active — restore first, backup blocked");return;}const c=ghCfg();const snapProfile=currentProfileId;const snapJson=JSON.stringify(state);
   if(!c.token){c.status="Backup failed: no token";c.statusAt=new Date().toISOString();ghSetCfg(c);if(!auto){toast("Paste a GitHub token first");if(view.screen==="settings")render();}return;}
   if(ghBusy){if(!auto)toast("Backup already running — wait for it to finish");return;}
@@ -2167,7 +2184,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
-  maybeUpdateSplash();});}
+  ghRetryPending();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 </script>
 <script>

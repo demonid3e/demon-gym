@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.22
+- Cloud backup after every completed workout, offline retry queue
+
 ## v0.23.21
 - App name is The Gym
 
