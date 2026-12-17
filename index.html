@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.15";
+const APP_VERSION="v0.23.16";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1314,6 +1314,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.16":["Check for updates compares live version, reloads when newer"],
  "v0.23.15":["Rest timer background media notification with current exercise"],
  "v0.23.14":["Tick sound generator in main scope"],
  "v0.23.13":["Warm confirmation sound when a set is ticked"],
@@ -1764,15 +1765,18 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       else{templateDraft=null;exerciseDraft=null;view={tab:view.tab,screen:null,params:{}};}
       render();break;
     case "modal-back":if(ev.target===el)closeModal();break;
-    case "check-update":{toast("Checking for updates…");probeRateLimit().then(limited=>{if(limited){toast("Rate limited — see banner");return;}
-      if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(reg=>{
-        if(!reg){toast("Service worker unavailable");return;}
-        localStorage.setItem("gymLastUpdateCheck",String(Date.now()));
-        reg.update().then(()=>{
-          if(reg.waiting){toast("Update ready — reopening");setTimeout(()=>location.reload(),600);}
-          else toast("Up to date ("+APP_VERSION+") — or reopen in a minute");
-        }).catch(()=>toast("Update check failed — try later"));
-      });}else toast("Updates not supported here");});
+    case "check-update":{toast("Checking for updates…");
+      fetch("index.html?check="+Date.now(),{cache:"no-store"}).then(r=>{
+        if(r.status===429||r.status===403){showRateLimit(900);toast("Rate limited — see banner");return null;}
+        return r.text();
+      }).then(t=>{
+        if(!t)return;
+        const m=t.match(/APP_VERSION="(v[\d.]+)"/);
+        if(m&&m[1]!==APP_VERSION){toast("Update "+m[1]+" found — reopening");
+          if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(reg=>reg.update()).catch(()=>{});
+          setTimeout(()=>location.reload(),800);}
+        else toast("Up to date ("+APP_VERSION+")");
+      }).catch(()=>toast("Update check failed — try later"));
       break;}
     case "modal-close":if(window.__splashVersion){try{localStorage.setItem("gymSeenVersion",window.__splashVersion);}catch(e){}window.__splashVersion=null;}closeModal();break;
     case "confirm-yes":{const h=confirmHandler;confirmHandler=null;closeModal();if(h)h();break;}

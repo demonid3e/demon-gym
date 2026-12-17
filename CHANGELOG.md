@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.16
+- Check for updates compares live version, reloads when newer
+
 ## v0.23.15
 - Rest timer background media notification with current exercise
 
