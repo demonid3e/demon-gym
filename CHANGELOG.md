@@ -1,5 +1,8 @@
 # Demon Gym — Changelog
 
+## v0.23.15
+- Rest timer background media notification with current exercise
+
 ## v0.23.14
 - Tick sound generator in main scope
 

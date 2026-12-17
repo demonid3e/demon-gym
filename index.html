@@ -254,7 +254,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.14";
+const APP_VERSION="v0.23.15";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -615,8 +615,33 @@ function restBarHTML(){if(!restTimer)return "";
   if(state.settings.restAutoFullscreen)return '<div class="restfull"><div>Rest</div><div class="t" id="rest-t">'+fmtClock(restRemaining())+'</div><div class="row"><button data-action="rest-minus">-'+state.settings.restIncrement+'s</button><button data-action="rest-plus">+'+state.settings.restIncrement+'s</button><button data-action="rest-skip">Skip</button></div></div>';
   return '<div class="restbar"><span>Rest</span><span class="t" id="rest-t">'+fmtClock(restRemaining())+'</span>'+(restTimer.paused?'<button data-action="rest-start">Start</button>':"")+'<button data-action="rest-minus">-'+state.settings.restIncrement+'</button><button data-action="rest-plus">+'+state.settings.restIncrement+'</button><button data-action="rest-skip">Skip</button></div>';}
 function restRemaining(){if(!restTimer)return 0;return restTimer.paused?restTimer.remaining:Math.max(0,Math.ceil((restTimer.endsAt-Date.now())/1000));}
-function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};renderOverlay();}
-function stopRest(){restTimer=null;renderOverlay();}
+
+let _silentEl=null;
+function mediaRest(on){
+  try{
+    if(on){
+      if(!_silentEl){_silentEl=new Audio(makeWav(1,1));_silentEl.loop=true;_silentEl.volume=0.01;}
+      _silentEl.play().catch(()=>{});
+      let title="Rest timer",sub="";
+      if(state.live&&state.live.exercises){
+        const ex=state.live.exercises.find(e=>e.sets.some(s=>!s.done))||state.live.exercises[state.live.exercises.length-1];
+        if(ex){title=ex.name;const done=ex.sets.filter(s=>s.done).length;
+          const last=ex.sets.filter(s=>s.done).pop();
+          sub=(last?((last.weight?last.weight+" kg × ":"")+(last.reps||last.time||"")+" · "):"")+"set "+Math.min(done+1,ex.sets.length)+" of "+ex.sets.length;}
+      }
+      if("mediaSession" in navigator){
+        navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:sub,album:"Demon Gym — rest"});
+        navigator.mediaSession.playbackState="playing";
+      }
+    }else{
+      if(_silentEl)_silentEl.pause();
+      if("mediaSession" in navigator){navigator.mediaSession.playbackState="none";navigator.mediaSession.metadata=null;}
+    }
+  }catch(e){}
+}
+
+function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};mediaRest(true);renderOverlay();}
+function stopRest(){restTimer=null;mediaRest(false);renderOverlay();}
 let beepAudio=null;
 function makeWav(freq,dur){const sr=22050,n=Math.floor(sr*dur),buf=new Int16Array(n);
   for(let i=0;i<n;i++)buf[i]=Math.sin(2*Math.PI*freq*i/sr)*12000*Math.min(1,(n-i)/800);
@@ -1289,6 +1314,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.15":["Rest timer background media notification with current exercise"],
  "v0.23.14":["Tick sound generator in main scope"],
  "v0.23.13":["Warm confirmation sound when a set is ticked"],
  "v0.23.12":["Knock sound preloaded, less lag"],
