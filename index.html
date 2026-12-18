@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.67";
+const APP_VERSION="v0.23.68";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -527,7 +527,7 @@ function sanitizeState(){const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,80
   if(state.settings)for(const k of numFields)if(state.settings[k]!=null&&!isFinite(+state.settings[k]))state.settings[k]=defaultSettings()[k];
   if(state.settings){(state.settings.bars||[]).forEach(b=>{b.weight=isFinite(+b.weight)?+b.weight:0;});
     (state.settings.plates||[]).forEach(pl=>{pl.weight=isFinite(+pl.weight)?+pl.weight:0;pl.count=isFinite(+pl.count)?+pl.count:0;});}}
-function migrateState(){sanitizeState();if(!state.settings)state.settings=defaultSettings();
+function migrateState(){if(state&&state.settings&&!state.settings.preventSleepDefaultV1){state.settings.preventSleep=true;state.settings.preventSleepDefaultV1=true;}sanitizeState();if(!state.settings)state.settings=defaultSettings();
   state.settings={...defaultSettings(),...state.settings};
   if(!state.measurements||typeof state.measurements!=="object"||Array.isArray(state.measurements))state.measurements={};
   MEASURE_DEFS.forEach(([k])=>{if(!Array.isArray(state.measurements[k]))state.measurements[k]=[];});
@@ -737,7 +737,7 @@ setInterval(()=>{if(!state)return;const el=$("#live-elapsed");if(el&&state.live)
   if(restTimer&&!restTimer.paused){const r=restRemaining();const rt=$("#rest-t");if(rt)rt.textContent=fmtClock(r);
     if(r<=0){stopRest();beep();if(state.settings.restVibrate&&navigator.vibrate)navigator.vibrate([182,73,182]);toast("Rest finished");}}},250);
 let wakeLock=null;
-async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");}
+async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep!==false&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");}
   else if(wakeLock){await wakeLock.release();wakeLock=null;}}catch(e){}}
 if(typeof document!=="undefined")document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateWakeLock();});
 
@@ -1553,7 +1553,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],

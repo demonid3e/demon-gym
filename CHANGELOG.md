@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.68
+- Prevent screen sleep on by default (existing installs switched on once)
+
 ## v0.23.67
 - Rest finish knocks 10% faster, vibration matched
 
