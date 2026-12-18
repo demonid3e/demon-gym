@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.50
+- Glow pulse made cheaper (no blur filter repaint), Russian text for body map settings and Front/Back view labels
+
 ## v0.23.49
 - Animated body map glow, toggle in Settings
 
