@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.67
+- Rest finish knocks 10% faster, vibration matched
+
 ## v0.23.66
 - Plate calculator: bar choice auto-saves per exercise and recalculates immediately
 - Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)
