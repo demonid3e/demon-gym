@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.49
+- Animated body map glow, toggle in Settings
+
 ## v0.23.48
 - Bench press icon actually replaced (old stored icon cleared)
 

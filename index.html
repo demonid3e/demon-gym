@@ -247,6 +247,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 }
 
 table.sets td input[data-field="time"]{min-width:64px}
+@keyframes glowPulse{0%,100%{opacity:.72}50%{opacity:1}}.glowzone{animation:glowPulse 2.2s ease-in-out infinite;will-change:opacity}@media (prefers-reduced-motion:reduce){.glowzone{animation:none}}
 </style>
 </head>
 <body>
@@ -256,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.48";
+const APP_VERSION="v0.23.49";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -453,7 +454,7 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
  ["forearmL","Left forearm","cm"],["forearmR","Right forearm","cm"],["waist","Waist","cm"],["hips","Hips","cm"],
  ["thighL","Left thigh","cm"],["thighR","Right thigh","cm"],["calfL","Left calf","cm"],["calfR","Right calf","cm"]];
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,muscleView:"both",bodyModel:"male",language:"en",deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,muscleView:"both",bodyModel:"male",glowPulse:true,language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -1395,7 +1396,7 @@ function bodyMapHTML(ms,base){
    ["Glutes",71,53,15,10],["Legs",67,70,10,20],["Legs",76,70,10,20],
    ["Calves",66,87,8,14],["Calves",77,87,8,14]];
   const overlays=(state.settings.bodyModel==="female"?zonesF:zones).map(z=>{const c=fill(z[0]);if(!c)return "";
-    return '<div title="'+z[0]+'" style="position:absolute;left:'+(z[1]-z[3]/2)+'%;top:'+(z[2]-z[4]/2)+'%;width:'+z[3]+'%;height:'+z[4]+'%;border-radius:50%;mix-blend-mode:screen;filter:blur(6px);background:radial-gradient(ellipse,rgba('+c+',.95),rgba('+c+',0) 70%)"></div>';}).join("");
+    return '<div class="'+(state.settings.glowPulse!==false?"glowzone":"")+'" title="'+z[0]+'" style="position:absolute;left:'+(z[1]-z[3]/2)+'%;top:'+(z[2]-z[4]/2)+'%;width:'+z[3]+'%;height:'+z[4]+'%;border-radius:50%;mix-blend-mode:screen;filter:blur(6px);background:radial-gradient(ellipse,rgba('+c+',.95),rgba('+c+',0) 70%)"></div>';}).join("");
   return '<div style="position:relative;max-width:340px;margin:10px auto 0;border-radius:14px;overflow:hidden;background:#070714">'+
    '<img src="'+(state.settings.bodyModel==="female"?BODYMAP_FEMALE:BODYMAP_MALE)+'" style="width:100%;display:block" alt="Body map">'+overlays+
    '<div style="position:absolute;left:0;right:50%;bottom:4px;text-align:center;color:#cff;font-size:12px"><b>Front</b></div>'+
@@ -1439,6 +1440,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.49":["Animated body map glow, toggle in Settings"],
  "v0.23.48":["Bench press icon actually replaced (old stored icon cleared)"],
  "v0.23.47":["Bench icon renamed to break cache"],
  "v0.23.46":["Cyberpunk exercise icons for 43 exercises"],
@@ -1883,7 +1885,7 @@ function settingsHTML(){const s=state.settings;
   sel("firstWeekday","First weekday",[["1","Monday"],["0","Sunday"],["6","Saturday"]])+
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
   sel("xrmFormula","xRM Formula",[["hybrid","Hybrid"],["epley","Epley"],["brzycki","Brzycki"]])+
-  "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+sel("bodyModel","Body model",[["male","Male"],["female","Female"]])+
+  "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+sel("bodyModel","Body model",[["male","Male"],["female","Female"]])+'<div class="switchrow"><span>Animated glow</span><input type="checkbox" class="sw" data-setting="glowPulse" '+(s.glowPulse!==false?"checked":"")+'></div>'+
   "<h3 class='sec'>Reminders</h3>"+'<div class="switchrow"><span>Monday weigh-in prompt</span><input type="checkbox" class="sw" data-setting="weightPrompt" '+(s.weightPrompt!==false?"checked":"")+'></div>'+
   "<h3 class='sec'>Data management</h3>"+
   '<button class="menuitem" data-action="import-csv">Import CSV<br><span class="muted small">Import your workouts from a Strong CSV file (merge, no duplicates)</span></button>'+
