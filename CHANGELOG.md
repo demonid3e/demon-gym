@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.58
+- Shared muscles: only Demon writes, others read
+
 ## v0.23.57
 - Muscles ticks sync between phones via shared file
 

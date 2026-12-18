@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.57";
+const APP_VERSION="v0.23.58";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1431,6 +1431,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.58":["Shared muscles: only Demon writes, others read"],
  "v0.23.57":["Muscles ticks sync between phones via shared file"],
  "v0.23.56":["Arms exercises no longer pre-tick biceps+triceps+forearms, fuzzy glow without blur repaint, Russian muscle names"],
  "v0.23.55":["Softer fuzzier muscle glow"],
@@ -1739,6 +1740,8 @@ window.addEventListener("online",ghRetryPending);
 /* Shared muscles map: backups/muscles.json in the backup repo, synced between profiles/phones */
 async function musclesSync(push){
   const c=ghCfg();if(!c.token||c.mode==="local")return;
+  const prof=ensureProfiles().find(x=>x.id===currentProfileId);
+  if(push&&(!prof||prof.name.toLowerCase()!=="demon"))return; /* only Demon writes the shared file */
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups",path="backups/muscles.json";
   const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path;
   const headers={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json"};
