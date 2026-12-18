@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.72
+- Rest finish knocks another 10% faster
+
 ## v0.23.71
 - Empty workout: option to save as new template on finish
 
