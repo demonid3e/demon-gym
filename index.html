@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.47";
+const APP_VERSION="v0.23.48";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -514,8 +514,8 @@ function migrateState(){if(!state.settings)state.settings=defaultSettings();
     if(!state.workouts||!state.workouts.length)state.workouts=seedW;
     else mergeApply(state.workouts,seedW,"keep",resolveExerciseId);
     state.settings.seededHistoryV2=true;changed=true;}
-  if(!state.settings.benchIconV1){const bp=state.exercises.find(e=>e.name==="Bench Press (Barbell)");
-      if(bp&&!bp.iconImg)bp.iconImg=BENCH_ICON;state.settings.benchIconV1=true;changed=true;}
+  if(!state.settings.benchIconV2){const bp=state.exercises.find(e=>e.name==="Bench Press (Barbell)");
+      if(bp&&bp.iconImg===BENCH_ICON)bp.iconImg="";state.settings.benchIconV1=true;state.settings.benchIconV2=true;changed=true;}
   if(!state.settings.mergedLibV1){const have=new Set(state.exercises.map(e=>e.name.toLowerCase()));
     const mapped=new Set(Object.values(LIB_MAP).map(n=>n.toLowerCase()));
     for(const le of LIB_ALL){const ln=le.name.toLowerCase();
@@ -1439,6 +1439,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.48":["Bench press icon actually replaced (old stored icon cleared)"],
  "v0.23.47":["Bench icon renamed to break cache"],
  "v0.23.46":["Cyberpunk exercise icons for 43 exercises"],
  "v0.23.45":["Woman model zones remapped"],

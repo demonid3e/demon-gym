@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.48
+- Bench press icon actually replaced (old stored icon cleared)
+
 ## v0.23.47
 - Bench icon renamed to break cache
 
