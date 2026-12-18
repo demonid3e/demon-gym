@@ -1,5 +1,9 @@
 # The Gym — Changelog
 
+## v0.23.63
+- Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency
+- Info button next to each measure explaining how to measure it correctly
+
 ## v0.23.62
 - Full code-review fix pass: backup/restore, sync, timers, records, translation performance
 
@@ -302,6 +306,9 @@
 ## v0.17.1
 - PIN create/change forces immediate backup
 
+## v0.17.0
+- Profile guard: existing backup needs its PIN
+
 ## v0.16.0
 - Moved to GitHub Pages, history stripped from public build
 
@@ -329,5 +336,3 @@
 ## v0.1.0
 - First build: templates, history, exercises, measure, Strong CSV import/export
 
-## v0.17.0
-- Profile guard: existing backup needs its PIN
