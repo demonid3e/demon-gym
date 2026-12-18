@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.47
+- Bench icon renamed to break cache
+
 ## v0.23.46
 - Cyberpunk exercise icons for 43 exercises
 
