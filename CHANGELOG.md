@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.45
+- Woman model zones remapped
+
 ## v0.23.44
 - Body map glow clears at zero sets, recalculated every profile render
 

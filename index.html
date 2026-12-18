@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.44";
+const APP_VERSION="v0.23.45";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1385,7 +1385,16 @@ function bodyMapHTML(ms,base){
    ["Triceps",61,33,8,15],["Triceps",87,33,8,15],["Forearms",58,47,7,14],["Forearms",90,47,7,14],
    ["Glutes",74,51,15,10],["Legs",69,67,11,22],["Legs",79,67,11,22],
    ["Calves",69,86,8,15],["Calves",79,86,8,15]];
-  const overlays=zones.map(z=>{const c=fill(z[0]);if(!c)return "";
+  const zonesF=[
+   ["Shoulders",23,29,10,8],["Shoulders",39,29,10,8],["Chest",31,34,15,10],
+   ["Biceps",20,40,7,13],["Biceps",42,40,7,13],["Forearms",18,53,6,13],["Forearms",44,53,6,13],
+   ["Core",31,45,12,13],["Legs",27,68,10,22],["Legs",36,68,10,22],
+   ["Calves",26,86,8,14],["Calves",37,86,8,14],
+   ["Shoulders",63,29,10,8],["Shoulders",79,29,10,8],["Back",71,36,16,18],
+   ["Triceps",60,40,7,13],["Triceps",82,40,7,13],["Forearms",58,53,6,13],["Forearms",84,53,6,13],
+   ["Glutes",71,53,15,10],["Legs",67,70,10,20],["Legs",76,70,10,20],
+   ["Calves",66,87,8,14],["Calves",77,87,8,14]];
+  const overlays=(state.settings.bodyModel==="female"?zonesF:zones).map(z=>{const c=fill(z[0]);if(!c)return "";
     return '<div title="'+z[0]+'" style="position:absolute;left:'+(z[1]-z[3]/2)+'%;top:'+(z[2]-z[4]/2)+'%;width:'+z[3]+'%;height:'+z[4]+'%;border-radius:50%;mix-blend-mode:screen;filter:blur(6px);background:radial-gradient(ellipse,rgba('+c+',.95),rgba('+c+',0) 70%)"></div>';}).join("");
   return '<div style="position:relative;max-width:340px;margin:10px auto 0;border-radius:14px;overflow:hidden;background:#070714">'+
    '<img src="'+(state.settings.bodyModel==="female"?BODYMAP_FEMALE:BODYMAP_MALE)+'" style="width:100%;display:block" alt="Body map">'+overlays+
@@ -1430,6 +1439,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.45":["Woman model zones remapped"],
  "v0.23.44":["Body map glow clears at zero sets, recalculated every profile render"],
  "v0.23.43":["Body map image fix"],
  "v0.23.42":["App opens on Profile screen"],
