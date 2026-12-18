@@ -1,5 +1,11 @@
 # The Gym — Changelog
 
+## v0.23.40
+- Cyberpunk body map artwork with live muscle glow zones
+
+## v0.23.39
+- Body map redrawn with anatomy detail, Front/Back labels
+
 ## v0.23.38
 - Body map: muscle colours on front/back figure
 
