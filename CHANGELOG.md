@@ -1,7 +1,10 @@
 # The Gym — Changelog
 
+## v0.23.57
+- Muscles ticks sync between phones via shared file
+
 ## v0.23.56
-- Arms exercises no longer pre-tick biceps+triceps+forearms (saving an edit falsely credited all three); fuzzy glow is now a static blurred layer under the pulsing layer, no blur repaint; Russian names for Forearms/Glutes/Calves and the muscles-worked label
+- Arms exercises no longer pre-tick biceps+triceps+forearms, fuzzy glow without blur repaint, Russian muscle names
 
 ## v0.23.55
 - Softer fuzzier muscle glow

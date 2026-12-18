@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.56";
+const APP_VERSION="v0.23.57";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1431,6 +1431,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.57":["Muscles ticks sync between phones via shared file"],
  "v0.23.56":["Arms exercises no longer pre-tick biceps+triceps+forearms, fuzzy glow without blur repaint, Russian muscle names"],
  "v0.23.55":["Softer fuzzier muscle glow"],
  "v0.23.54":["Tick muscles per exercise, sets credit each part"],
@@ -1734,6 +1735,37 @@ function ghRetryPending(){
 }
 window.addEventListener("online",ghRetryPending);
 
+
+/* Shared muscles map: backups/muscles.json in the backup repo, synced between profiles/phones */
+async function musclesSync(push){
+  const c=ghCfg();if(!c.token||c.mode==="local")return;
+  const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups",path="backups/muscles.json";
+  const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path;
+  const headers={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json"};
+  try{
+    let remote={},sha=null;
+    const g=await ghFetch(url,{headers});
+    if(g.ok){const j=await g.json();sha=j.sha;try{remote=JSON.parse(utf8b64(j.content||""))||{};}catch(e){remote={};}}
+    else if(g.status!==404)return;
+    let changed=false;
+    for(const e of state.exercises){
+      const r=remote[e.name];
+      if(r&&r.muscles&&JSON.stringify(r.muscles)!==JSON.stringify(e.muscles||[])){
+        if(!push||!e.muscles||!e.muscles.length){e.muscles=r.muscles;changed=true;}
+      }
+      if(push&&e.muscles&&e.muscles.length&&JSON.stringify((remote[e.name]||{}).muscles)!==JSON.stringify(e.muscles)){
+        remote[e.name]={muscles:e.muscles,at:new Date().toISOString()};changed="push";
+      }
+    }
+    if(changed===true){save();if(view.tab==="profile")render();}
+    if(push&&changed==="push"){
+      const body={message:"Muscles map sync [skip netlify]",content:b64utf8(JSON.stringify(remote))};
+      if(sha)body.sha=sha;
+      const r=await ghFetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
+      if(r.ok)toast("Muscles synced ✓");else toast("Muscles sync failed: GitHub "+r.status);
+    }
+  }catch(e){if(push)toast("Muscles sync failed: "+(e&&e.message||e));}
+}
 async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery active — restore first, backup blocked");return;}const c=ghCfg();const snapProfile=currentProfileId;const snapJson=JSON.stringify(state);
   if(!c.token){c.status="Backup failed: no token";c.statusAt=new Date().toISOString();ghSetCfg(c);if(!auto){toast("Paste a GitHub token first");if(view.screen==="settings")render();}return;}
   if(ghBusy){if(!auto)toast("Backup already running — wait for it to finish");return;}
@@ -2172,7 +2204,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
         if(oldName!==d.name){state.workouts.forEach(w=>w.exercises.forEach(ex=>{if(ex.exerciseId===d.id)ex.name=d.name;}));
           if(state.live)state.live.exercises.forEach(ex=>{if(ex.exerciseId===d.id)ex.name=d.name;});}}
       else{d.id=uid();state.exercises.push(d);}
-      save();const nm=d.name;exerciseDraft=null;if(view.params.from==="template-edit"&&templateDraft)view={tab:"workout",screen:"template-edit",params:{id:templateDraft.id}};else view={tab:"exercises",screen:"exercise",params:{name:nm,tab:"about"}};render();break;}
+      save();musclesSync(true);const nm=d.name;exerciseDraft=null;if(view.params.from==="template-edit"&&templateDraft)view={tab:"workout",screen:"template-edit",params:{id:templateDraft.id}};else view={tab:"exercises",screen:"exercise",params:{name:nm,tab:"about"}};render();break;}
     case "open-measure":view={tab:"measure",screen:"measure-detail",params:{key:el.dataset.key}};render();break;
     case "wp-skip":{try{localStorage.setItem("gymWeightPromptWeek:"+currentProfileId,toLocalISO(new Date()).slice(0,10));}catch(e){}closeModal();break;}
     case "wp-save":{const v=parseWeightInput($("#wp-value").value);if(v==null){toast("Enter a value");break;}state.measurements.weight.push({date:toLocalISO(new Date()).slice(0,10)+"T12:00:00",value:v});state.measurements.weight.sort((a,b)=>a.date<b.date?-1:1);state.settings.bodyweight=v;save();closeModal();render();toast("Saved");break;}
@@ -2350,7 +2382,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
-  ghRetryPending();try{new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
+  ghRetryPending();musclesSync(false);try{new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 setTimeout(maybeWeightPrompt,1200);
 </script>
