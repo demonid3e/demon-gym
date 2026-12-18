@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.30
+- New app icon: dumbbell red slash, full bleed
+
 ## v0.23.29
 - Russian translation covers all screens (history, exercises, measure, menus, backup)
 - Exercise names stay English; dates in Russian
