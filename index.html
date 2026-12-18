@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.53";
+const APP_VERSION="v0.23.54";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1246,6 +1246,10 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
   (d.iconImg?'<div class="row"><span class="avatar" style="width:64px;height:64px"><img src="\'+esc(d.iconImg)+\'"></span><button class="btn secondary" data-action="remove-exercise-icon" style="width:auto">Remove icon</button></div>':"")+
   '<input type="file" id="ex-iconfile" accept="image/*,.ico,.png,.webp,.svg">'+
    '<label class="fl">Body part</label>'+sel("ex-bodypart",d.bodyPart,["Chest","Back","Shoulders","Arms","Legs","Core","Cardio","Other"])+
+   '<label class="fl">Muscles worked — tick all involved, each gets the set</label><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+   ["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Core","Legs","Glutes","Calves"].map(g=>{
+     const cur=d.muscles&&d.muscles.length?d.muscles:(d.bodyPart==="Arms"?["Biceps","Triceps","Forearms"]:[d.bodyPart]);
+     return '<label style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);padding:8px 12px;border-radius:999px"><input type="checkbox" class="ex-muscle" value="'+g+'"'+(cur.includes(g)?" checked":"")+'>'+g+'</label>';}).join("")+'</div>'+
    '<label class="fl">Category / equipment</label>'+sel("ex-category",d.category,["Barbell","Dumbbell","Cable","Machine","Kettlebell","Bodyweight","Band","Other"])+
    '<label class="fl">Type</label><select id="ex-type">'+[["weighted","Weighted (kg × reps)"],["bodyweight","Bodyweight (+kg × reps)"],["timed","Timed (m:ss)"]].map(([v,l])=>'<option value="'+v+'"'+(d.type===v?" selected":"")+">"+l+"</option>").join("")+"</select>"+
    '<label class="fl">Rest timer (seconds)</label><input id="ex-rest" inputmode="numeric" value="'+(d.rest||120)+'">'+
@@ -1316,10 +1320,11 @@ function bodyLoad(){const byDay={};
   return {...cur,grade,label,capChange,series:series.slice(-56)};}
 function muscleSummary(days){const since=Date.now()-(days||7)*864e5;const map={};
   for(const w of state.workouts){if(new Date(w.date).getTime()<since)continue;
-    for(const ex of w.exercises){const e=exByName(ex.name);const bp=e?e.bodyPart:"Other";
-      map[bp]=map[bp]||{sets:0,vol:0};
-      for(const s of ex.sets){if(s.type==="warmup")continue;map[bp].sets++;
-        map[bp].vol+=((e&&(e.type==="bodyweight"||e.type==="added"))?bwAt(w.date)+(s.weight||0):(s.weight||0))*(s.reps||0);}}}
+    for(const ex of w.exercises){const e=exByName(ex.name);
+      const parts=e&&e.muscles&&e.muscles.length?e.muscles:[e?e.bodyPart:"Other"];
+      for(const bp of parts){map[bp]=map[bp]||{sets:0,vol:0};
+        for(const s of ex.sets){if(s.type==="warmup")continue;map[bp].sets++;
+          map[bp].vol+=((e&&(e.type==="bodyweight"||e.type==="added"))?bwAt(w.date)+(s.weight||0):(s.weight||0))*(s.reps||0);}}}}
   return Object.entries(map).sort((a,b)=>b[1].sets-a[1].sets);}
 function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
   const cols=["","#4ade80","#a3e635","#facc15","#fb923c","#f87171"];
@@ -1426,6 +1431,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.54":["Tick muscles per exercise, sets credit each part"],
  "v0.23.53":["Pixel-aligned muscle glow on original pictures"],
  "v0.23.52":["Reverted to photo body map"],
  "v0.23.51":["Anatomical vector body map, male and female"],
@@ -2238,7 +2244,7 @@ function showImportPreview(text){try{pendingImport=strongParse(text);
   }catch(err){toast("Import failed: "+err.message);}}
 function readExerciseForm(){if(!exerciseDraft)return;
   exerciseDraft.name=$("#ex-name").value.trim();exerciseDraft.bodyPart=$("#ex-bodypart").value;
-  exerciseDraft.category=$("#ex-category").value;exerciseDraft.type=$("#ex-type").value;
+  exerciseDraft.muscles=[...document.querySelectorAll(".ex-muscle:checked")].map(i=>i.value);exerciseDraft.category=$("#ex-category").value;exerciseDraft.type=$("#ex-type").value;
   exerciseDraft.rest=num($("#ex-rest").value)||120;exerciseDraft.note=$("#ex-note").value;
   exerciseDraft.bar=$("#ex-bar").value;exerciseDraft.dbPair=$("#ex-dbpair").checked;exerciseDraft.useTimer=$("#ex-usetimer").checked;
   exerciseDraft.instructions=$("#ex-instructions").value;exerciseDraft.archived=$("#ex-archived").checked;}

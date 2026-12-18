@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.54
+- Tick muscles per exercise, sets credit each part
+
 ## v0.23.53
 - Pixel-aligned muscle glow on original pictures
 
