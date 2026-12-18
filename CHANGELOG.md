@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.33
+- Settings: profiles/backup/help moved to bottom
+
 ## v0.23.32
 - Muscle bars coloured by weekly sets
 

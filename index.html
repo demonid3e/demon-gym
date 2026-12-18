@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.32";
+const APP_VERSION="v0.23.33";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1380,6 +1380,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.33":["Settings: profiles/backup/help moved to bottom"],
  "v0.23.32":["Muscle bars coloured by weekly sets"],
  "v0.23.31":["App icon corners fixed: truly full bleed, no white corners"],
  "v0.23.30":["New app icon: dumbbell red slash, full bleed"],
@@ -1783,7 +1784,7 @@ function versionHistoryHTML(){
 function settingsHTML(){const s=state.settings;
   const sw=(key,label,sub)=>'<div class="switchrow"><span>'+label+(sub?'<br><span class="sub">'+sub+"</span>":"")+'</span><input type="checkbox" class="sw" data-setting="'+key+'" '+(s[key]?"checked":"")+'></div>';
   const sel=(key,label,opts)=>'<div class="switchrow"><span>'+label+'</span><select data-setting="'+key+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(s[key])===String(v)?" selected":"")+">"+l+"</option>").join("")+"</select></div>";
-  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+profilesHTML()+ghBackupHTML()+helpHTML()+versionHistoryHTML()+
+  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+
   "<h3>Profile</h3><label class='fl'>Name</label><input id='set-name' value='"+esc(s.name)+"'>"+
   '<label class="fl">Bodyweight (kg) — used for bodyweight volume</label><input id="set-bodyweight" inputmode="decimal" value="'+s.bodyweight+'">'+
   "<h3 class='sec'>Appearance</h3>"+sel("theme","Theme",[["dark","Dark"],["light","Light"],["auto","Auto"]])+
@@ -1814,6 +1815,7 @@ function settingsHTML(){const s=state.settings;
   '<button class="menuitem" data-action="export-json">Export full backup (JSON, incl. pictures)</button>'+
   '<button class="menuitem" data-action="import-json">Import full backup (JSON)</button>'+
   '<button class="menuitem" data-action="export-measurements">Export measurements data</button>'+
+  profilesHTML()+ghBackupHTML()+helpHTML()+versionHistoryHTML()+
   '<button class="btn secondary" data-action="check-update" style="margin-top:14px">Check for updates</button>'+
   '<p class="muted small" style="margin-top:18px">The Gym '+APP_VERSION+' · auto-checks hourly · Health Connect is not available in a web app.</p>'+
   '<input type="file" id="file-csv" style="display:none"><input type="file" id="file-json" style="display:none">'+
