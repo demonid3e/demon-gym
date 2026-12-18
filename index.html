@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.41";
+const APP_VERSION="v0.23.42";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -603,7 +603,7 @@ function weightUnitLabel(){return state.settings.weightUnit==="lb"?"lb":"kg";}
 function dispSize(cm){if(cm==null)return "";return state.settings.sizeUnit==="in"?trimNum(cm/2.54):trimNum(cm);}
 function parseSizeInput(v){const n=num(v);if(n==null)return null;return state.settings.sizeUnit==="in"?Math.round(n*2.54*10)/10:n;}
 /* ---------- view ---------- */
-let view={tab:"workout",screen:null,params:{}};
+let view={tab:"profile",screen:null,params:{}};
 let modal=null,modalFull=false,modalCenter=false; /* {html} rendered into overlay */
 let chartRegistry={};
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2600);}
@@ -1429,6 +1429,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.42":["App opens on Profile screen"],
  "v0.23.41":["Female body model, choose in Settings"],
  "v0.23.40":["Cyberpunk body map artwork with live muscle glow zones"],
  "v0.23.39":["Body map redrawn with anatomy detail, Front/Back labels"],

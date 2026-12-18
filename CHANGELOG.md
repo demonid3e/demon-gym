@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.42
+- App opens on Profile screen
+
 ## v0.23.41
 - Female body model, choose in Settings
 
