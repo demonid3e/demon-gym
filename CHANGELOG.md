@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.31
+- App icon corners fixed: truly full bleed, no white corners
+
 ## v0.23.30
 - New app icon: dumbbell red slash, full bleed
 

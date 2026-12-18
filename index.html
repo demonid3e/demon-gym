@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.30";
+const APP_VERSION="v0.23.31";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1378,6 +1378,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.31":["App icon corners fixed: truly full bleed, no white corners"],
  "v0.23.30":["New app icon: dumbbell red slash, full bleed"],
  "v0.23.29":["Russian translation covers all screens (history, exercises, measure, menus, backup)","Exercise names stay English; dates in Russian"],
  "v0.23.28":["Russian Help/setup instructions translated"],

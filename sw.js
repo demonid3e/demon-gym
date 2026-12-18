@@ -1,6 +1,6 @@
-const CACHE="gym-app-v0.23.30";
+const CACHE="gym-app-v0.23.31";
 const ICON_CACHE="gym-icons-v1";
-const ASSETS=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png","./exercises-db.json"];
+const ASSETS=["./","./index.html","./manifest.json","./icon-192.svg","./icon-512.svg","./exercises-db.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k!==ICON_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",e=>{
