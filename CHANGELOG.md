@@ -1,7 +1,10 @@
 # The Gym — Changelog
 
+## v0.23.61
+- Muscle weights 0-1 per exercise
+
 ## v0.23.60
-- Body part list matches the 10 muscle groups (legacy Arms kept only on unticked Arms exercises); unticking all muscles now syncs instead of reverting
+- Body part list matches the 10 muscle groups; unticking all muscles now syncs
 
 ## v0.23.59
 - Same 10 muscle groups in bars, picture and edit
