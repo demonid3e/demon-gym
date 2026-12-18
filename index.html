@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.35";
+const APP_VERSION="v0.23.36";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -453,7 +453,7 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
  ["forearmL","Left forearm","cm"],["forearmR","Right forearm","cm"],["waist","Waist","cm"],["hips","Hips","cm"],
  ["thighL","Left thigh","cm"],["thighR","Right thigh","cm"],["calfL","Left calf","cm"],["calfR","Right calf","cm"]];
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,language:"en",deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -1397,6 +1397,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.36":["Weigh-in prompt toggle in Settings, on by default"],
  "v0.23.35":["Monday weigh-in prompt, optional in Settings"],
  "v0.23.34":["Bitwarden no longer detects token field"],
  "v0.23.33":["Settings: profiles/backup/help moved to bottom"],
@@ -1828,6 +1829,7 @@ function settingsHTML(){const s=state.settings;
   sel("firstWeekday","First weekday",[["1","Monday"],["0","Sunday"],["6","Saturday"]])+
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
   sel("xrmFormula","xRM Formula",[["hybrid","Hybrid"],["epley","Epley"],["brzycki","Brzycki"]])+
+  "<h3 class='sec'>Reminders</h3>"+'<div class="switchrow"><span>Monday weigh-in prompt</span><input type="checkbox" class="sw" data-setting="weightPrompt" '+(s.weightPrompt!==false?"checked":"")+'></div>'+
   "<h3 class='sec'>Data management</h3>"+
   '<button class="menuitem" data-action="import-csv">Import CSV<br><span class="muted small">Import your workouts from a Strong CSV file (merge, no duplicates)</span></button>'+
   '<button class="menuitem" data-action="export-csv">Export data (Strong CSV)</button>'+

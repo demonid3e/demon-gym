@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.36
+- Weigh-in prompt toggle in Settings, on by default
+
 ## v0.23.35
 - Monday weigh-in prompt, optional in Settings
 
