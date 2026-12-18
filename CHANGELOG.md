@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.34
+- Bitwarden no longer detects token field
+
 ## v0.23.33
 - Settings: profiles/backup/help moved to bottom
 

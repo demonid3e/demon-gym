@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.33";
+const APP_VERSION="v0.23.34";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1380,6 +1380,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.34":["Bitwarden no longer detects token field"],
  "v0.23.33":["Settings: profiles/backup/help moved to bottom"],
  "v0.23.32":["Muscle bars coloured by weekly sets"],
  "v0.23.31":["App icon corners fixed: truly full bleed, no white corners"],
@@ -1723,7 +1724,7 @@ function ghBackupHTML(){const c=ghCfg();const mode=c.mode||"cloud";
   }
   return modeRow+"<h3 class='sec'>GitHub backup</h3>"+
    "<label class='fl'>GitHub token (fine-grained, gym-app repo, Contents read/write)</label>"+
-   "<input id='gh-token' type='password' readonly autocomplete='off' oncopy='return false' oncut='return false' oncontextmenu='return false' style='user-select:none;-webkit-user-select:none' placeholder='github_pat_...' value='"+esc(c.token||"")+"'>"+
+   "<input id='gh-token' type='text' name='gym-sync-key' readonly autocomplete='off' autocapitalize='off' spellcheck='false' data-bwignore='true' data-1p-ignore='true' data-lpignore='true' oncopy='return false' oncut='return false' oncontextmenu='return false' style='user-select:none;-webkit-user-select:none;-webkit-text-security:disc' placeholder='github_pat_...' value='"+esc(c.token||"")+"'>"+
    "<label class='fl'>Owner / repo</label><div style='display:flex;gap:8px'>"+
    "<input id='gh-owner' readonly value='"+esc(c.owner||"demonid3e")+"' style='flex:1'>"+
    "<input id='gh-repo' readonly value='"+esc(c.repo||"gym-app-backups")+"' style='flex:1'></div>"+
