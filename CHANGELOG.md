@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.41
+- Female body model, choose in Settings
+
 ## v0.23.40
 - Cyberpunk body map artwork with live muscle glow zones
 
