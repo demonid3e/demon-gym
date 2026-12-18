@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.65";
+const APP_VERSION="v0.23.66";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1553,7 +1553,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
@@ -1870,6 +1870,10 @@ function ghBackupAfterWorkout(){
     if(c2.status&&c2.status.indexOf("Backed up")===0){try{localStorage.removeItem("gymBackupPending:"+profId);}catch(e){}}
   }).catch(()=>{});
 }
+let __measureBackupTimer=null;
+function ghBackupAfterMeasure(){ /* debounce: entering several measures = one backup, same cloud/local rules as after a workout */
+  clearTimeout(__measureBackupTimer);
+  __measureBackupTimer=setTimeout(()=>{__measureBackupTimer=null;ghBackupAfterWorkout();},4000);}
 function ghRetryPending(){
   try{if(localStorage.getItem("gymBackupPending:"+currentProfileId))ghBackupAfterWorkout();}catch(e){}
 }
@@ -2371,7 +2375,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "mr-go":{closeModal();view={tab:"measure",screen:"measure",params:{}};render();break;}
     case "mr-skip":{try{const days=MEASURE_FREQ_DAYS[state.settings.measureReminderFreq]||30;localStorage.setItem("gymMeasureReminder:"+currentProfileId,toLocalISO(new Date(Date.now()+days*864e5)).slice(0,10));}catch(e){}closeModal();break;}
     case "wp-skip":{try{localStorage.setItem("gymWeightPromptWeek:"+currentProfileId,toLocalISO(new Date()).slice(0,10));}catch(e){}closeModal();break;}
-    case "wp-save":{const v=parseWeightInput($("#wp-value").value);if(v==null){toast("Enter a value");break;}state.measurements.weight.push({date:toLocalISO(new Date()).slice(0,10)+"T12:00:00",value:v});state.measurements.weight.sort((a,b)=>a.date<b.date?-1:1);state.settings.bodyweight=v;save();closeModal();render();toast("Saved");break;}
+    case "wp-save":{const v=parseWeightInput($("#wp-value").value);if(v==null){toast("Enter a value");break;}state.measurements.weight.push({date:toLocalISO(new Date()).slice(0,10)+"T12:00:00",value:v});state.measurements.weight.sort((a,b)=>a.date<b.date?-1:1);state.settings.bodyweight=v;save();closeModal();render();toast("Saved");ghBackupAfterMeasure();break;}
     case "add-measure":{const key=el.dataset.key;let v=num($("#measure-value").value);
       if(v==null){toast("Enter a value");break;}
       if(key==="weight")v=parseWeightInput($("#measure-value").value);
@@ -2380,8 +2384,8 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       state.measurements[key].push({date:date+"T12:00:00",value:v});
       state.measurements[key].sort((a,b)=>a.date<b.date?-1:1);
       if(key==="weight")state.settings.bodyweight=v;
-      save();render();toast("Saved");break;}
-    case "delete-measure":state.measurements[el.dataset.key].splice(+el.dataset.i,1);save();render();break;
+      save();render();toast("Saved");ghBackupAfterMeasure();break;}
+    case "delete-measure":state.measurements[el.dataset.key].splice(+el.dataset.i,1);save();render();ghBackupAfterMeasure();break;
     case "switch-profile":switchProfile(id);break;
     case "add-profile":addProfile();break;
     case "set-pin":setProfilePin(id);break;
@@ -2446,7 +2450,13 @@ function readExerciseForm(){if(!exerciseDraft)return;
   exerciseDraft.rest=num($("#ex-rest").value)||120;exerciseDraft.note=$("#ex-note").value;
   exerciseDraft.bar=$("#ex-bar").value;exerciseDraft.dbPair=$("#ex-dbpair").checked;exerciseDraft.useTimer=$("#ex-usetimer").checked;
   exerciseDraft.instructions=$("#ex-instructions").value;exerciseDraft.archived=$("#ex-archived").checked;}
-if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="gh-auto"){const c=ghCfg();c.auto=ev.target.checked;ghSetCfg(c);toast(c.auto?"Auto-backup on":"Auto-backup off");return;}const el=ev.target;
+if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="gh-auto"){const c=ghCfg();c.auto=ev.target.checked;ghSetCfg(c);toast(c.auto?"Auto-backup on":"Auto-backup off");return;}const el=ev.target;if(el.id==="plate-bar"||el.id==="plate-pair"){/* auto-save bar per exercise */
+        plateState.barIdx=+(document.querySelector("#plate-bar")||{}).value||0;
+        const pp=document.querySelector("#plate-pair");if(pp)plateState.pair=pp.checked;
+        const pt=document.querySelector("#plate-target");if(pt)plateState.target=parseWeightInput(pt.value)||plateState.target;
+        if(plateState.exerciseId){const e=exById(plateState.exerciseId);if(e&&state.settings.bars[plateState.barIdx]){e.bar=state.settings.bars[plateState.barIdx].name;e.dbPair=plateState.pair;save();}}
+        openModal(plateCalcHTML());return;}
+      
   if(el.id==="avatar-file"&&el.files[0]){const file=el.files[0];
     if(file.type==="image/gif"){if(file.size>600000)toast("GIF over 600 KB — may fill storage");
       const r=new FileReader();r.onload=()=>{state.settings.avatar=r.result;save();render();toast("Profile picture updated");};r.readAsDataURL(file);}
