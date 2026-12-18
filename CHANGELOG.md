@@ -1,7 +1,10 @@
 # The Gym — Changelog
 
+## v0.23.62
+- Full code-review fix pass: backup/restore, sync, timers, records, translation performance
+
 ## v0.23.61
-- Muscle weights 0-1 per exercise
+- Muscles 0 / 0.5 / 1 per exercise
 
 ## v0.23.60
 - Body part list matches the 10 muscle groups; unticking all muscles now syncs

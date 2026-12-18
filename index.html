@@ -248,6 +248,7 @@ table.sets .prev{font-size:clamp(11px,3.4vw,14px);white-space:nowrap}
 
 table.sets td input[data-field="time"]{min-width:64px}
 @keyframes glowPulse{0%,100%{opacity:.72}50%{opacity:1}}.glowzone{animation:glowPulse 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.glowzone{animation:none}}
+.qbtn,.clockbtn{min-width:44px}.dots{min-width:44px;min-height:44px}.setnum{min-width:44px;min-height:44px}.linkbtn{min-height:44px;padding:10px 12px}.iconbtn{min-width:44px;min-height:44px}.avatarbadge{width:44px;height:44px}.cal .day{min-height:44px}.tabs button{min-height:44px}
 </style>
 </head>
 <body>
@@ -257,7 +258,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.61";
+const APP_VERSION="v0.23.62";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -368,7 +369,7 @@ function mergePreview(existing,imported){const idx=indexSets(existing);const pro
   return {newSets,dupSets,conflicts,newWorkouts:newWorkoutKeys.size,totalImportedSets:imported.reduce((a,w)=>a+w.exercises.reduce((b,e)=>b+e.sets.length,0),0)};}
 function mergeApply(existing,imported,conflictChoice,resolveExercise){const preview=mergePreview(existing,imported);
   const idx=indexSets(existing);const byKey=new Map(existing.map(w=>[w.date+"|"+w.name,w]));
-  let addedWorkouts=0,addedSets=0,conflictsApplied=0;
+  let addedWorkouts=0,addedSets=0,conflictsApplied=0;const processed=new Set();
   for(const iw of imported){let w=byKey.get(iw.date+"|"+iw.name);
     if(!w){w={id:uid(),name:iw.name,date:iw.date,durationSec:iw.durationSec,notes:iw.notes||"",templateId:null,exercises:[]};
       existing.push(w);byKey.set(iw.date+"|"+iw.name,w);addedWorkouts++;}
@@ -377,8 +378,10 @@ function mergeApply(existing,imported,conflictChoice,resolveExercise){const prev
       let n=0;const seen={};
       for(const s of iex.sets){const label=s.type&&s.type!=="normal"?SET_TYPE_LABEL[s.type]:String(++n);
         seen[label]=(seen[label]||0)+1;const k=setKey(iw.date,iw.name,iex.name,label,seen[label]);
+        const sig=k+"|"+(s.weight||0)+"|"+(s.reps||0)+"|"+(s.seconds||0);
+        if(processed.has(sig))continue;processed.add(sig);
         const found=idx.get(k);
-        if(!found){ex.sets.push({...s,done:true});addedSets++;}
+        if(!found){const ns={...s,done:true};ex.sets.push(ns);idx.set(k,{w,ex,s:ns,label});addedSets++;}
         else if(!sameSet(found.s,s)&&conflictChoice==="take"){Object.assign(found.s,{weight:s.weight,reps:s.reps,seconds:s.seconds,distance:s.distance,rpe:s.rpe});conflictsApplied++;}}}}
   existing.sort((a,b)=>a.date<b.date?-1:1);
   return {...preview,addedWorkouts,addedSets,conflictsApplied};}
@@ -419,7 +422,8 @@ function shareText(w,exTypeOf,bodyweight){const vol=workoutVolume(w,exTypeOf,bod
 /* PR events in chronological order: [{date,workout,exercise,kind,value,set}] */
 function prEvents(workouts,exTypeOf,bodyweight,formula){const events=[];const best={};
   const sorted=[...workouts].sort((a,b)=>a.date<b.date?-1:1);
-  for(const w of sorted){const bw=bwResolve(bodyweight,w.date);for(const ex of w.exercises){const t=exTypeOf(ex);const b=best[ex.name]||(best[ex.name]={weight:0,oneRM:0,vol:0,reps:0,seconds:0});
+  for(const w of sorted){const bw=bwResolve(bodyweight,w.date);const volByEx={};
+   for(const ex of w.exercises){const t=exTypeOf(ex);const b=best[ex.name]||(best[ex.name]={weight:0,oneRM:0,vol:0,reps:0,seconds:0});
     let exVol=0;
     for(const s of ex.sets){if(s.type==="warmup")continue;exVol+=setVolume(s,t,bw);
       const checks=[];
@@ -427,11 +431,13 @@ function prEvents(workouts,exTypeOf,bodyweight,formula){const events=[];const be
       if(t!=="timed"&&s.reps){const load=t==="bodyweight"?bw+(s.weight||0):(s.weight||0);if(load)checks.push(["1RM",est1RM(load,s.reps,formula)]);}
       if(s.reps)checks.push(["Reps",s.reps]);if(s.seconds)checks.push(["Time",s.seconds]);
       for(const [kind,val] of checks){const field=kind==="Weight"?"weight":kind==="1RM"?"oneRM":kind==="Reps"?"reps":"seconds";
-        if(val>b[field]+1e-9){if(b[field]>0)events.push({date:w.date,workout:w.name,exercise:ex.name,kind,value:val,set:{...s}});b[field]=val;}}}
-    if(exVol>b.vol+1e-9){if(b.vol>0)events.push({date:w.date,workout:w.name,exercise:ex.name,kind:"Vol.",value:exVol,set:null});b.vol=exVol;}}}
+        if(val>b[field]+1e-9){if(b[field]>0)events.push({date:w.date,workout:w.name,workoutId:w.id,exercise:ex.name,kind,value:val,set:{...s}});b[field]=val;}}}
+    volByEx[ex.name]=(volByEx[ex.name]||0)+exVol;}
+   for(const [exName,exVol] of Object.entries(volByEx)){const b=best[exName];
+     if(exVol>b.vol+1e-9){if(b.vol>0)events.push({date:w.date,workout:w.name,workoutId:w.id,exercise:exName,kind:"Vol.",value:exVol,set:null});b.vol=exVol;}}}
   return events;}
 function prCountFor(workout,allWorkouts,exTypeOf,bodyweight,formula){
-  return prEvents(allWorkouts,exTypeOf,bodyweight,formula).filter(e=>e.date===workout.date&&e.workout===workout.name).length;}
+  return prEvents(allWorkouts,exTypeOf,bodyweight,formula).filter(e=>e.workoutId?e.workoutId===workout.id:(e.date===workout.date&&e.workout===workout.name)).length;}
 /* ---------- plate calculator ---------- */
 function plateCalc(target,barWeight,plates,sides){/* sides: 2 = one bar, 4 = dumbbell pair (target = each dumbbell) */
   sides=sides||2;const perSideTarget=(target-barWeight)/2;
@@ -444,7 +450,8 @@ function plateCalc(target,barWeight,plates,sides){/* sides: 2 = one bar, 4 = dum
       else{if(!bestAbove||used<bestAbove.perSide)bestAbove=cand;}
       return;}
     for(let n=0;n<=avail[i].max;n++){combo.push({w:avail[i].w,n});rec(i+1,used+n*avail[i].w,combo);combo.pop();}}
-  if(perSideTarget>=-1e-9)rec(0,0,[]);
+  rec(0,0,[]);
+  if(perSideTarget<-1e-9&&!bestAbove)bestAbove={total:barWeight,perSide:0,combo:[]};
   return {exact:best,below:bestBelow,above:bestAbove,barWeight,target};}
 const SEED_EXERCISES=[["Bench Press (Barbell)", "Chest", "Barbell", "weighted", 120, ""], ["Overhead Press (Barbell)", "Shoulders", "Barbell", "weighted", 120, ""], ["Ab Wheel", "Core", "Bodyweight", "bodyweight", 120, "122cm"], ["Bent Over Row (Barbell)", "Back", "Barbell", "weighted", 120, ""], ["Hollow Body Time", "Core", "Bodyweight", "timed", 120, ""], ["Incline Bench Press (Dumbbell)", "Chest", "Dumbbell", "weighted", 120, ""], ["Bicep Curl (Barbell)", "Arms", "Barbell", "weighted", 120, ""], ["Triceps Extension (Dumbbell)", "Arms", "Dumbbell", "weighted", 120, ""], ["Pull Up", "Back", "Bodyweight", "bodyweight", 120, ""], ["Dead hang", "Back", "Bodyweight", "timed", 120, ""], ["Reverse Fly (Dumbbell)", "Shoulders", "Dumbbell", "weighted", 120, ""], ["Standing Calf Raise (Barbell)", "Legs", "Barbell", "weighted", 120, ""], ["Hip Thrust (Barbell)", "Legs", "Barbell", "weighted", 120, ""], ["Romanian Deadlift (Barbell)", "Legs", "Barbell", "weighted", 120, ""], ["Squat (Barbell)", "Legs", "Barbell", "weighted", 120, ""], ["Chin Up", "Back", "Bodyweight", "bodyweight", 120, ""], ["Bent Over One Arm Row (Dumbbell)", "Back", "Dumbbell", "weighted", 120, ""], ["Crunch", "Core", "Bodyweight", "weighted", 120, ""], ["Cable Crunch", "Core", "Cable", "weighted", 120, ""], ["Side Plank", "Core", "Bodyweight", "timed", 120, "---\n\nTop Leg rised"], ["Pallof Press Time", "Core", "Bodyweight", "timed", 120, ""], ["Tuck Dragon Flag", "Core", "Bodyweight", "bodyweight", 120, "1 leg streight 5 x both leg per set"], ["Bulgarian Split Squat", "Legs", "Bodyweight", "weighted", 120, ""], ["Scapular Pull Up", "Back", "Bodyweight", "bodyweight", 120, ""], ["Incline Chest Fly (Dumbbell)", "Chest", "Dumbbell", "weighted", 120, ""], ["Bicep Curl (Dumbbell)", "Arms", "Dumbbell", "weighted", 120, ""], ["Hollow Body Abs", "Core", "Bodyweight", "bodyweight", 120, ""], ["Incline Bench Press (Barbell)", "Chest", "Barbell", "weighted", 120, ""], ["Pull Up (Band)", "Back", "Band", "bodyweight", 120, ""], ["Reverse Crunch", "Core", "Bodyweight", "bodyweight", 120, ""], ["Straight Leg Reverse Crunch!", "Core", "Bodyweight", "bodyweight", 120, "3 sec  rising and lowering"], ["Lunge (Dumbbell)", "Legs", "Dumbbell", "weighted", 120, "10 each hand"], ["Goblet Squat (Kettlebell)", "Legs", "Kettlebell", "weighted", 120, ""], ["Lat Pulldown - Wide Grip (Cable)", "Back", "Cable", "weighted", 120, ""], ["Push Up", "Chest", "Bodyweight", "bodyweight", 120, ""], ["Face Pull (Cable)", "Shoulders", "Cable", "weighted", 120, "7kg band not 7kg"], ["Pallof Press", "Core", "Bodyweight", "bodyweight", 60, ""], ["Pull Up Negatives", "Back", "Bodyweight", "bodyweight", 120, ""], ["Triceps Pushdown (Cable - Straight Bar)", "Arms", "Cable - Straight Bar", "weighted", 120, ""], ["Sit Up", "Core", "Bodyweight", "weighted", 60, ""], ["L SITS SITTED TIME", "Core", "Bodyweight", "timed", 120, ""], ["Pike Hold", "Core", "Bodyweight", "timed", 120, ""], ["Front Lever Basic", "Back", "Bodyweight", "bodyweight", 120, ""], ["Deadlift (Barbell)", "Back", "Barbell", "weighted", 180, ""], ["Leg Extension (Machine)", "Legs", "Machine", "weighted", 90, ""], ["Leg Curl (Machine)", "Legs", "Machine", "weighted", 90, ""], ["Lat Pulldown (Cable)", "Back", "Cable", "weighted", 120, ""], ["Seated Row (Cable)", "Back", "Cable", "weighted", 120, ""], ["Shoulder Press (Dumbbell)", "Shoulders", "Dumbbell", "weighted", 120, ""], ["Lateral Raise (Dumbbell)", "Shoulders", "Dumbbell", "weighted", 60, ""], ["Plank", "Core", "Bodyweight", "timed", 60, ""]];
 /* ---------- state ---------- */
@@ -504,11 +511,25 @@ function defaultBarFor(name,category){
   if(category==="Barbell")return {bar:/curl/i.test(name)?"EZ bar":"Long barbell",dbPair:false};
   if(category==="Dumbbell")return {bar:"Dumbbell handle",dbPair:!/one arm|triceps extension/i.test(name)};
   return {bar:"",dbPair:false};}
-function migrateState(){if(!state.settings)state.settings=defaultSettings();
+function sanitizeState(){const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
+  const fixId=o=>{if(o&&!idOk(o.id))o.id=uid();};
+  (state.exercises||[]).forEach(fixId);(state.templates||[]).forEach(fixId);(state.workouts||[]).forEach(fixId);
+  if(state.live&&!idOk(state.live.id))state.live.id=uid();
+  const numFields=["bodyweight","restDefault","restIncrement","chartMonths","firstWeekday","absPre","absDoubleRest"];
+  if(state.settings)for(const k of numFields)if(state.settings[k]!=null&&!isFinite(+state.settings[k]))state.settings[k]=defaultSettings()[k];
+  if(state.settings){(state.settings.bars||[]).forEach(b=>{b.weight=isFinite(+b.weight)?+b.weight:0;});
+    (state.settings.plates||[]).forEach(pl=>{pl.weight=isFinite(+pl.weight)?+pl.weight:0;pl.count=isFinite(+pl.count)?+pl.count:0;});}}
+function migrateState(){sanitizeState();if(!state.settings)state.settings=defaultSettings();
   state.settings={...defaultSettings(),...state.settings};
+  if(!state.measurements||typeof state.measurements!=="object"||Array.isArray(state.measurements))state.measurements={};
+  MEASURE_DEFS.forEach(([k])=>{if(!Array.isArray(state.measurements[k]))state.measurements[k]=[];});
+  if(!Array.isArray(state.templates))state.templates=[];
+  if(!Array.isArray(state.workouts))state.workouts=[];
+  if(!Array.isArray(state.exercises))state.exercises=[];
   let changed=false;
-  for(const a of SEED_EXERCISES)if(!state.exercises.find(e=>e.name===a[0])){
+  if(!state.settings.seedsEnsuredV1){for(const a of SEED_EXERCISES)if(!state.exercises.find(e=>e.name===a[0])){
     state.exercises.push({id:uid()+a[0].length,name:a[0],bodyPart:a[1],category:a[2],type:a[3],rest:a[4],note:a[5],instructions:"",picture:"",archived:false,unit:""});changed=true;}
+    state.settings.seedsEnsuredV1=true;changed=true;}
   for(const e of state.exercises)if(e.bar===undefined){const d=defaultBarFor(e.name,e.category);e.bar=d.bar;e.dbPair=d.dbPair;changed=true;}
   for(const e of state.exercises)if(e.useTimer===undefined){e.useTimer=e.type==="timed";changed=true;}
   if(!state.settings.seededHistoryV2){const seedW=buildSeedWorkouts(state.exercises);
@@ -550,8 +571,8 @@ function loadState(done){done=done||(()=>{});
       try{localStorage.setItem(key+":pre-migrate",pick.raw);}catch(e){}
       state=JSON.parse(pick.raw);storageMode=pick.mode;
       const changed=migrateState();
-      if(changed)save();
-      try{localStorage.removeItem(key+":pre-migrate");}catch(e){}
+      const doneSave=changed?save():Promise.resolve();
+      Promise.resolve(doneSave).then(()=>{try{localStorage.removeItem(key+":pre-migrate");}catch(e){}});
       try{done();}catch(uiErr){console.error(uiErr);}
       return;
     }catch(e){lastErr=e;}}
@@ -577,14 +598,17 @@ function loadState(done){done=done||(()=>{});
     }
     state=seedState();save();done();
   });}
-function save(){if(window.__recoveryRaw)return;try{ghSchedule();}catch(e){}state._savedAt=Date.now();const json=JSON.stringify(state);
-  try{localStorage.setItem(profileKey(),json);storageMode="local";
-    if(saveError){saveError="";renderBanner();}return;}
+let __savePromise=Promise.resolve();
+function save(){if(window.__recoveryRaw)return __savePromise;try{ghSchedule();}catch(e){}state._savedAt=Date.now();const json=JSON.stringify(state);const key=profileKey();
+  try{localStorage.setItem(key,json);storageMode="local";
+    if(saveError){saveError="";renderBanner();}__savePromise=Promise.resolve();return __savePromise;}
   catch(e){/* fall through to IndexedDB */}
-  idbSet(profileKey(),json).then(()=>{storageMode="idb";
+  __savePromise=idbSet(key,json).then(()=>{storageMode="idb";
     if(saveError){saveError="";renderBanner();}})
-  .catch(e=>{saveError="Could not save on this device ("+(e&&e.name?e.name:"storage unavailable")+"). Export a JSON backup now — data may not survive closing the app.";renderBanner();});}
-function renderBanner(){const b=$("#banner");if(b)b.innerHTML=saveError?'<div class="banner">'+esc(saveError)+"</div>":"";}
+  .catch(e=>{saveError="Could not save on this device ("+(e&&e.name?e.name:"storage unavailable")+"). Export a JSON backup now — data may not survive closing the app.";renderBanner();});
+  return __savePromise;}
+function renderBanner(){if(typeof __rateLimitTimer!=="undefined"&&__rateLimitTimer)return;
+  const b=$("#banner");if(b)b.innerHTML=saveError?'<div class="banner">'+esc(saveError)+"</div>":"";}
 const exById=id=>state.exercises.find(e=>e.id===id);
 const exByName=n=>state.exercises.find(e=>e.name===n);
 function exTypeOf(ex){const e=ex.exerciseId?exById(ex.exerciseId):exByName(ex.name);return e?e.type:"weighted";}
@@ -592,7 +616,9 @@ function resolveExerciseId(name){let e=exByName(name);if(!e){e={id:uid(),name,bo
 function exerciseCounts(){const c={};for(const w of state.workouts)for(const ex of w.exercises)c[ex.name]=(c[ex.name]||0)+1;return c;}
 function lastPerformed(templateName){let last=null;for(const w of state.workouts)if(w.name===templateName&&(!last||w.date>last))last=w.date;return last;}
 function previousSets(exName,templateId){const sorted=[...state.workouts].sort((a,b)=>a.date<b.date?1:-1);
+  const liveDate=state.live?state.live.date:null;
   for(const w of sorted){if(state.live&&state.live.editingId&&w.id===state.live.editingId)continue;
+    if(liveDate&&w.date>liveDate)continue;
     if(state.settings.previousSource==="template"&&templateId&&w.templateId!==templateId&&w.name!==(state.templates.find(t=>t.id===templateId)||{}).name)continue;
     const ex=w.exercises.find(e=>e.name===exName);if(ex)return ex.sets;}
   return [];}
@@ -620,7 +646,7 @@ function liveBarHTML(){if(!state.live||view.screen==="live")return "";
 function liveElapsed(){if(!state.live)return 0;return (state.live.baseDuration||0)+Math.floor((Date.now()-state.live.startedAt)/1000);}
 let restTimer=null; /* {endsAt,total,paused,remaining} */
 function restBarHTML(){if(!restTimer)return "";
-  if(state.settings.restAutoFullscreen)return '<div class="restfull"><div>Rest</div><div class="t" id="rest-t">'+fmtClock(restRemaining())+'</div><div class="row"><button data-action="rest-minus">-'+state.settings.restIncrement+'s</button><button data-action="rest-plus">+'+state.settings.restIncrement+'s</button><button data-action="rest-skip">Skip</button></div></div>';
+  if(state.settings.restAutoFullscreen)return '<div class="restfull"><div>Rest</div><div class="t" id="rest-t">'+fmtClock(restRemaining())+'</div><div class="row">'+(restTimer.paused?'<button data-action="rest-start">Start</button>':"")+'<button data-action="rest-minus">-'+state.settings.restIncrement+'s</button><button data-action="rest-plus">+'+state.settings.restIncrement+'s</button><button data-action="rest-skip">Skip</button></div></div>';
   return '<div class="restbar"><span>Rest</span><span class="t" id="rest-t">'+fmtClock(restRemaining())+'</span>'+(restTimer.paused?'<button data-action="rest-start">Start</button>':"")+'<button data-action="rest-minus">-'+state.settings.restIncrement+'</button><button data-action="rest-plus">+'+state.settings.restIncrement+'</button><button data-action="rest-skip">Skip</button></div>';}
 function restRemaining(){if(!restTimer)return 0;return restTimer.paused?restTimer.remaining:Math.max(0,Math.ceil((restTimer.endsAt-Date.now())/1000));}
 
@@ -670,7 +696,7 @@ function restNotification(on){
   }catch(e){}
 }
 
-function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};mediaRest(true);restNotification(true);renderOverlay();}
+function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};if(!restTimer.paused){mediaRest(true);restNotification(true);}renderOverlay();}
 function stopRest(){restTimer=null;mediaRest(false);restNotification(false);renderOverlay();}
 let beepAudio=null;
 function makeWav(freq,dur){const sr=22050,n=Math.floor(sr*dur),buf=new Int16Array(n);
@@ -735,20 +761,28 @@ function attachSentinel(){const sen=document.getElementById("ex-sentinel");
     __sentinelOb.observe(sen);}}
 
 const RU_DICT={"Profile": "Профиль", "History": "История", "Workout": "Тренировка", "Exercises": "Упражнения", "Measure": "Замеры", "Settings": "Настройки", "Quick start": "Быстрый старт", "My Templates": "Мои шаблоны", "Example Templates": "Примеры шаблонов", "Start Workout": "Начать тренировку", "Finish": "Завершить", "Cancel workout": "Отменить тренировку", "CANCEL WORKOUT": "ОТМЕНИТЬ ТРЕНИРОВКУ", "+ Add exercise": "+ Добавить упражнение", "Add exercise": "Добавить упражнение", "ADD SET": "ДОБАВИТЬ ПОДХОД", "SET": "ПОДХОД", "PREVIOUS": "ПРОШЛЫЙ", "REPS": "ПОВТ.", "TIME": "ВРЕМЯ", "Search": "Поиск", "Save": "Сохранить", "Delete": "Удалить", "Edit": "Изменить", "Back": "Спина", "Close": "Закрыть", "Backup": "Резервная копия", "Local only": "Только локально", "CLOUD (GITHUB)": "ОБЛАКО (GITHUB)", "Save + Backup now": "Сохранить + копия сейчас", "Restore": "Восстановить", "Check for updates": "Проверить обновления", "Version history": "История версий", "Help — getting set up": "Помощь — настройка", "Language": "Язык", "English": "English", "Russian": "Русский", "Theme": "Тема", "Sound": "Звук", "Units & Localization": "Единицы и язык", "Weight": "Вес", "Body fat": "Жир %", "Last performed": "Последний раз", "Perform again": "Повторить", "Share": "Поделиться", "Duration": "Длительность", "Volume": "Объём", "Total weight": "Общий вес", "Rest": "Отдых", "Skip": "Пропустить", "Add set": "Добавить подход", "Create exercise": "Создать упражнение", "Archive": "Архив", "Records": "Рекорды", "Charts": "Графики", "About": "О упражнении", "Body load": "Нагрузка", "Streak": "Серия", "Workouts": "Тренировки", "Today": "Сегодня", "Cancel": "Отмена", "OK": "OK", "Update template?": "Обновить шаблон?", "Keep template as is": "Оставить шаблон", "Update template": "Обновить шаблон", "Backed up locally ✓": "Сохранено локально ✓", "Workout saved": "Тренировка сохранена", "Accent colour": "Цвет акцента", "All time": "Всё время", "Any workout": "Любая тренировка", "Ask every time": "Спрашивать каждый раз", "Auto": "Авто", "Auto full screen": "Авто полный экран", "Auto start timer": "Автозапуск таймера", "Blue": "Синий", "Dark": "Тёмная", "Delete set confirmation": "Подтверждение удаления подхода", "Distance unit": "Единица дистанции", "Doesn't include the rest timer alert": "Без сигнала таймера отдыха", "First weekday": "Первый день недели", "Graph shows": "График показывает", "Green (Abs Timer)": "Зелёный (Abs Timer)", "Handle incomplete sets": "Незавершённые подходы", "Last 1 month": "Последний месяц", "Last 12 months": "Последние 12 месяцев", "Last 24 months": "Последние 24 месяца", "Last 3 months": "Последние 3 месяца", "Last 6 months": "Последние 6 месяцев", "Light": "Светлая", "Lock completed sets": "Блокировать выполненные подходы", "Monday": "Понедельник", "Saturday": "Суббота", "Sunday": "Воскресенье", "On: per-exercise rest. Off: default for all": "Вкл: отдых по упражнениям. Выкл: общий", "Orange": "Оранжевый", "Purple": "Фиолетовый", "Prevent screen sleep during workout": "Не гасить экран на тренировке", "Previous set": "Прошлый подход", "Same template": "Тот же шаблон", "Show Update Template": "Показывать обновление шаблона", "Show never-performed exercises": "Показывать невыполнявшиеся упражнения", "Shows Update Template prompt when changes are made to a workout": "Предлагать обновить шаблон после изменений в тренировке", "Simple Timers": "Простые таймеры", "Size unit": "Единица размера", "Sound Effects": "Звуковые эффекты", "Vibrate on completion": "Вибрация по окончании", "Weight unit": "Единица веса", "Available bars": "Доступные грифы", "Available plates": "Доступные блины", "Rest timer": "Таймер отдыха", "Data management": "Управление данными", "Export CSV": "Экспорт CSV", "Import CSV": "Импорт CSV", "Export JSON backup": "Экспорт JSON копии", "Import JSON backup": "Импорт JSON копии", "Profiles / login": "Профили / вход", "Add profile": "Добавить профиль", "Log in": "Войти", "Set PIN": "Задать PIN", "Change PIN": "Сменить PIN", "GitHub backup": "Резервная копия GitHub", "Auto-backup after changes": "Автокопия после изменений", "Unlock to edit token / repo": "Разблокировать токен / репозиторий", "Owner / repo": "Владелец / репозиторий", "Default rest": "Отдых по умолчанию", "Rest increment": "Шаг таймера", "Statistics range": "Период статистики", "xRM formula": "Формула xRM", "Prevent screen sleep": "Не гасить экран", "Chest": "Грудь", "Shoulders": "Плечи", "Legs": "Ноги", "Arms": "Руки", "Core": "Кор", "Biceps": "Бицепс", "Triceps": "Трицепс", "Forearms": "Предплечья", "Glutes": "Ягодицы", "Calves": "Икры", "Muscles worked — 0 not used · 0.5 secondary · 1 primary": "Работающие мышцы — 0 нет · 0.5 вторичная · 1 основная", "workouts": "тренировок", "exercises": "упражнений", "Light — room to push": "Лёгкая — можно прибавить", "Muscle groups · last 7 days": "Мышечные группы · 7 дней", "sets": "подходов", "Streaks": "Серии", "workouts this week": "тренировок на неделе", "day streak": "дней подряд", "longest streak": "самая длинная серия", "training days": "тренировочных дней", "Dashboard": "Панель", "Muscle groups view": "Вид мышечных групп", "Body map + bars": "Карта тела + полосы", "Body map only": "Только карта тела", "Bars only": "Только полосы", "Body model": "Модель тела", "Male": "Мужская", "Female": "Женская", "Animated glow": "Анимированное свечение", "Front view": "Вид спереди", "Back view": "Вид сзади", "Glow = load vs your 4-week average": "Свечение = нагрузка относительно среднего за 4 недели", "TOTAL VOLUME (KG)": "ОБЩИЙ ОБЪЁМ (КГ)", "Last 26 weeks · brighter = heavier day · tap a square for date/load": "26 недель · ярче = тяжелее день · нажмите квадрат для даты/нагрузки", "Acute:chronic ratio": "Соотношение острая:хроническая", "capacity": "адаптация", "vs 4 weeks ago": "за 4 недели", "EWMA 7d vs 28d (Williams 2017). 0.8–1.3 sweet spot, above 1.5 spike. Capacity grows with consistent training, so the same workout scores lower over time.": "EWMA 7 дн. против 28 дн. (Williams 2017). 0.8–1.3 оптимально, выше 1.5 всплеск. Адаптация растёт с регулярными тренировками, поэтому та же тренировка со временем оценивается ниже.", "Building": "Наращивание", "Sweet spot": "Оптимально", "High": "Высокая", "Spike": "Всплеск", "Follow these steps in order on a new phone.": "Выполните эти шаги по порядку на новом телефоне.", "Create your profile": "Создайте профиль", "Settings → Profiles → + Add profile → your name, then set a PIN. If a backup with that name already exists, you must enter its PIN to restore it — wrong PIN means the profile is not created, so nobody can take over your backup.": "Настройки → Профили → + Добавить профиль → ваше имя, затем задайте PIN. Если копия с таким именем уже есть, нужно ввести её PIN для восстановления — неверный PIN означает, что профиль не будет создан, и никто не сможет захватить вашу копию.", "Enter the GitHub token": "Введите токен GitHub", "Settings → Backup → Cloud (GitHub). Paste the token, check owner and repo (your private backups repo). The token must have access to that repo with Contents read/write. Fields lock after saving — unlock with your PIN to edit. Never share the token.": "Настройки → Резервная копия → Облако (GitHub). Вставьте токен, проверьте владельца и репозиторий (ваш приватный репозиторий копий). Токен должен иметь доступ к этому репозиторию с правами Contents read/write. Поля блокируются после сохранения — разблокируйте PIN для редактирования. Никогда не делитесь токеном.", "Choose Cloud backup": "Выберите облачную копию", "Keep Backup set to Cloud (GitHub) and Auto-backup on. Local only is for people who do not want cloud — a snapshot is then saved on the phone after every workout, restorable in Settings; export a file too for phone loss.": "Оставьте резервную копию на Облако (GitHub) и автокопию включённой. Только локально — для тех, кто не хочет облако: снимок сохраняется на телефоне после каждой тренировки и восстанавливается в настройках; экспортируйте также файл на случай потери телефона.", "Import or restore your data": "Импорт или восстановление данных", "Existing cloud backup: tap Restore. Coming from another app: import its CSV in Data management. Warning: Restore replaces the data currently on this phone for this profile.": "Есть облачная копия: нажмите Восстановить. Переход из другого приложения: импортируйте CSV в управлении данными. Внимание: восстановление заменяет данные этого профиля на телефоне.", "Back up and verify": "Сделайте копию и проверьте", "Tap Save + Backup now. Check the last-backup time updates and backups/<your-name>.json appears in the private repo. After that, backup runs after every completed workout (queued and retried if offline), once a day after other changes, and immediately whenever your PIN is created or changed.": "Нажмите Сохранить + копия сейчас. Проверьте, что время последней копии обновилось и backups/<ваше-имя>.json появился в приватном репозитории. После этого копия делается после каждой завершённой тренировки (в очереди и повтор при отсутствии сети), раз в день после других изменений и сразу при создании или смене PIN.", "Every backup version is kept in the repo history, so an older backup can always be recovered.": "Каждая версия копии хранится в истории репозитория, поэтому старую копию всегда можно восстановить.", "Start an empty workout": "Начать пустую тренировку", "Templates": "Шаблоны", "No templates yet.": "Шаблонов пока нет.", "Template not found": "Шаблон не найден", "Start workout": "Начать тренировку", "Edit template": "Изменить шаблон", "+ Add exercise to template": "+ Добавить упражнение в шаблон", "New template": "Новый шаблон", "Name": "Название", "Template name": "Название шаблона", "Save template": "Сохранить шаблон", "Delete template": "Удалить шаблон", "SAVE": "СОХРАНИТЬ", "sets · tap to look inside": "подходов · нажмите, чтобы посмотреть", "never": "никогда", "min ago": "мин назад", "hour ago": "час назад", "hours ago": "ч назад", "yesterday": "вчера", "days ago": "дн. назад", "month ago": "месяц назад", "months ago": "мес. назад", "No live workout": "Нет текущей тренировки", "FINISH": "ЗАВЕРШИТЬ", "SUPERSET": "СУПЕРСЕТ", "Extension (cm)": "Длина выноса (см)", "reps": "повт.", "Rest finished": "Отдых окончен", "Start": "Старт", "Rename / notes": "Переименовать / заметки", "Notes": "Заметки", "Exercise note": "Заметка к упражнению", "Plate calculator": "Калькулятор блинов", "Remove exercise": "Убрать упражнение", "Remove this exercise from the workout?": "Убрать это упражнение из тренировки?", "Remove": "Убрать", "Seconds (applies to this and following exercises, this workout only)": "Секунды (для этого и следующих упражнений, только эта тренировка)", "Set": "Подход", "Normal": "Обычный", "Warmup (W)": "Разминка (W)", "Failure (F)": "До отказа (F)", "Drop set (D)": "Дроп-сет (D)", "RPE (optional)": "RPE (необязательно)", "Save RPE": "Сохранить RPE", "Delete set": "Удалить подход", "Delete this set?": "Удалить этот подход?", "incomplete sets": "незавершённых подходов", "incomplete set": "незавершённый подход", "Discard incomplete & finish": "Сбросить незавершённые и завершить", "Keep incomplete & finish": "Оставить незавершённые и завершить", "Keep training": "Продолжить тренировку", "Template changed during workout.": "Шаблон изменился во время тренировки.", "Cancel this workout? Nothing will be saved.": "Отменить тренировку? Ничего не сохранится.", "Workout already in progress": "Тренировка уже идёт", "Finish or cancel the current workout first": "Сначала завершите или отмените текущую тренировку", "No next exercise to link": "Нет следующего упражнения для связки", "Superset with next exercise": "Суперсет со следующим упражнением", "Plates per side": "Блины на сторону", "No exercises match.": "Нет подходящих упражнений.", "+ Create new exercise": "+ Создать новое упражнение", "Search exercises": "Поиск упражнений", "Exercise library": "Библиотека упражнений", "Search name or muscle": "Поиск по названию или мышце", "No matches.": "Нет совпадений.", "Loading exercises…": "Загрузка упражнений…", "Library could not load — needs internet first time.": "Библиотека не загрузилась — первый раз нужен интернет.", "Try again": "Повторить", "Library ready —": "Библиотека готова —", "Add to my exercises": "Добавить в мои упражнения", "Back to library": "Назад к библиотеке", "Already in your exercises": "Уже есть в ваших упражнениях", "Instructions": "Инструкция", "free-exercise-db (public domain)": "free-exercise-db (общественное достояние)", "Per side:": "На сторону:", "(bar only)": "(только гриф)", "Assigned bar / dumbbell": "Назначенный гриф / гантель", "Dumbbell pair": "Пара гантелей", "Calculate": "Рассчитать", "Exact weight not loadable with your plates. Nearest:": "Точный вес с вашими блинами не собрать. Ближайшие:", "Each dumbbell": "Каждая гантель", "Total": "Итого", "Below": "Ниже", "Above": "Выше", "Target weight (kg)": "Целевой вес (кг)", "— each dumbbell": "— каждая гантель", "One dumbbell — load both ends the same. Handle": "Одна гантель — грузите оба конца одинаково. Ручка", "each": "каждая", "Search workouts or exercises": "Поиск тренировок или упражнений", "Showing": "Показано", "clear": "сбросить", "Sets": "Подходы", "Best set": "Лучший подход", "PRs": "рекордов", "PR": "рекорд", "No workouts yet. Import your Strong CSV in Profile → Settings → Data management, or start a workout.": "Тренировок пока нет. Импортируйте CSV из Strong: Профиль → Настройки → Управление данными, или начните тренировку.", "Workout not found": "Тренировка не найдена", "Share / copy text": "Поделиться / скопировать текст", "Delete workout": "Удалить тренировку", "Copied to clipboard": "Скопировано в буфер обмена", "Workout deleted": "Тренировка удалена", "Repeat workout": "Повторить тренировку", "Are you sure? Delete": "Вы уверены? Удалить", "from history? This cannot be undone.": "из истории? Это нельзя отменить.", "Yes, delete": "Да, удалить", "times": "раз", "Never": "Никогда", "(archived)": "(в архиве)", "Show archived": "Показывать архивные", "Exercise not found": "Упражнение не найдено", "about": "обзор", "history": "история", "charts": "графики", "records": "рекорды", "No picture/GIF yet — add one via Edit": "Фото/GIF пока нет — добавьте через «Изменить»", "No instructions yet.": "Инструкции пока нет.", "Body part": "Группа мышц", "Body measurements": "Замеры тела", "Category": "Категория", "Preferences": "Параметры", "Type": "Тип", "weighted": "с весом", "bodyweight": "вес тела", "timed": "на время", "Barbell": "Штанга", "Dumbbell": "Гантели", "Cable": "Блок", "Machine": "Тренажёр", "Kettlebell": "Гиря", "Bodyweight": "Вес тела", "Band": "Резина", "Other": "Другое", "Cardio": "Кардио", "Custom": "Своё", "Assigned bar": "Назначенный гриф", "None": "Нет", "On": "Вкл", "Off": "Выкл", "Edit exercise": "Изменить упражнение", "No sessions yet.": "Сессий пока нет.", "Sets Performed": "Выполненные подходы", "Best set (est. 1RM)": "Лучший подход (расч. 1RM)", "Best set (max weight)": "Лучший подход (макс. вес)", "Total volume (kg)": "Общий объём (кг)", "PERSONAL RECORDS": "ЛИЧНЫЕ РЕКОРДЫ", "Estimated 1RM": "Расчётный 1RM", "Max volume": "Макс. объём", "Max weight": "Макс. вес", "View records history": "История рекордов", "BEST PERFORMANCE": "ЛУЧШИЙ РЕЗУЛЬТАТ", "ESTIMATED": "РАСЧЁТ", "Records history": "История рекордов", "No record changes yet (first performances set the baseline).": "Изменений рекордов пока нет (первые выполнения задают базу).", "Reps": "Повторения", "Time": "Время", "Vol.": "Объём", "Duplicate": "Дублировать", "Duplicated": "Дублировано", "Name required": "Нужно название", "Exercise with this name already exists": "Упражнение с таким названием уже есть", "Icon image (best 256×256) · repo file:": "Картинка иконки (лучше 256×256) · файл в репозитории:", "Remove icon": "Убрать иконку", "Category / equipment": "Категория / оборудование", "Rest timer (seconds)": "Таймер отдыха (секунды)", "Assigned bar / dumbbell (for ? plates per side)": "Назначенный гриф / гантель (для ? блинов на сторону)", "Dumbbell pair (weight = each dumbbell)": "Пара гантелей (вес = каждая гантель)", "Abs Timer (⏱ clock in workout)": "Abs Timer (⏱ часы в тренировке)", "Personal note": "Личная заметка", "Picture / GIF": "Фото / GIF", "Remove picture": "Убрать фото", "Archived / hidden": "В архиве / скрыто", "Duplicate exercise": "Дублировать упражнение", "Weighted (kg × reps)": "С весом (кг × повт.)", "Bodyweight (+kg × reps)": "Вес тела (+кг × повт.)", "Timed (m:ss)": "На время (м:сс)", "Animated icon over 400KB — stored anyway, watch storage": "Анимированная иконка больше 400 КБ — сохранена, следите за местом", "Animated icon set": "Анимированная иконка установлена", "Icon set (256×256)": "Иконка установлена (256×256)", "Could not read that icon file": "Не удалось прочитать файл иконки", "Warning: GIF over 2MB — storage may fill up": "Внимание: GIF больше 2 МБ — место может закончиться", "GIF over 600 KB — may fill storage": "GIF больше 600 КБ — может занять всё место", "Profile picture updated": "Фото профиля обновлено", "Could not read that file": "Не удалось прочитать файл", "Body fat percentage": "Процент жира", "Caloric intake": "Калории", "Neck": "Шея", "Left bicep": "Левый бицепс", "Right bicep": "Правый бицепс", "Left forearm": "Левое предплечье", "Right forearm": "Правое предплечье", "Waist": "Талия", "Hips": "Бёдра", "Left thigh": "Левое бедро", "Right thigh": "Правое бедро", "Left calf": "Левая икра", "Right calf": "Правая икра", "New entry": "Новая запись", "Date": "Дата", "Add entry": "Добавить запись", "Enter a value": "Введите значение", "Saved": "Сохранено", "Bodyweight saved": "Вес тела сохранён", "Building nicely": "Хорошо растёт", "High — watch recovery": "Высокая — следите за восстановлением", "Spike — deload risk": "Всплеск — риск перегруза", "— you tolerate more than last month": "— вы выдерживаете больше, чем месяц назад", "Chart metric": "Метрика графика", "BEST SET (EST. 1RM)": "ЛУЧШИЙ ПОДХОД (РАСЧ. 1RM)", "MAX WEIGHT (KG)": "МАКС. ВЕС (КГ)", "TOTAL REPS": "ВСЕГО ПОВТОРЕНИЙ", "Remove this dashboard card?": "Убрать эту карточку панели?", "Change profile picture": "Сменить фото профиля", "active": "активен", "Each profile has separate workouts, templates, measurements and settings on this phone. Share the app link with your wife and she creates her profile on her phone — or add her here. PIN is a simple lock, not encryption.": "У каждого профиля свои тренировки, шаблоны, замеры и настройки на этом телефоне. Поделитесь ссылкой на приложение с женой — она создаст профиль на своём телефоне, или добавьте её здесь. PIN — простой замок, не шифрование.", "Wrong PIN": "Неверный PIN", "Switched to": "Переключено на", "Profile already exists on this phone — use Log in": "Профиль уже есть на этом телефоне — используйте «Войти»", "Could not check backups:": "Не удалось проверить копии:", "Profile not created": "Профиль не создан", "Wrong PIN — profile not created": "Неверный PIN — профиль не создан", "Profile restored from backup:": "Профиль восстановлен из копии:", "Profile created:": "Профиль создан:", "— fresh history, exercises + templates kept": "— чистая история, упражнения и шаблоны сохранены", "PIN set for": "PIN задан для", "PIN removed for": "PIN убран для", "Appearance": "Внешний вид", "Statistics": "Статистика", "Bodyweight (kg) — used for bodyweight volume": "Вес тела (кг) — для объёма упражнений с весом тела", "Red": "Красный", "Discard": "Сбросить", "Keep": "Оставить", "+ Add bar": "+ Добавить гриф", "+ Add plate": "+ Добавить блин", "Default rest (seconds)": "Отдых по умолчанию (секунды)", "Timer increment (seconds)": "Шаг таймера (секунды)", "Update Rest Timers for all templates": "Обновить таймеры отдыха во всех шаблонах", "Advanced": "Дополнительно", "Hybrid": "Гибридная", "Import your workouts from a Strong CSV file (merge, no duplicates)": "Импорт тренировок из CSV-файла Strong (слияние, без дублей)", "Export data (Strong CSV)": "Экспорт данных (CSV Strong)", "Export full backup (JSON, incl. pictures)": "Экспорт полной копии (JSON, с фото)", "Import full backup (JSON)": "Импорт полной копии (JSON)", "Export measurements data": "Экспорт замеров", "auto-checks hourly": "автопроверка каждый час", "Health Connect is not available in a web app.": "Health Connect недоступен в веб-приложении.", "All exercise rest timers set to": "Таймеры отдыха всех упражнений установлены на", "Language / Язык": "Язык", "Cloud (GitHub)": "Облако (GitHub)", "Data stays on this phone only — no account, no cloud.": "Данные остаются только на этом телефоне — без аккаунта и облака.", "A local snapshot is saved automatically after every completed workout": "Локальный снимок сохраняется автоматически после каждой завершённой тренировки", "(last:": "(последний:", "For a lost/broken phone, also export a file and keep it somewhere safe (Files, Drive, email to yourself).": "На случай потери или поломки телефона также экспортируйте файл и храните в надёжном месте (Файлы, Drive, письмо себе).", "Restore local snapshot": "Восстановить локальный снимок", "Export backup file": "Экспорт файла копии", "Import backup file": "Импорт файла копии", "Tip: export after a big week of training, or monthly.": "Совет: экспортируйте после большой недели тренировок или раз в месяц.", "GitHub token (fine-grained, gym-app repo, Contents read/write)": "Токен GitHub (fine-grained, репозиторий gym-app, Contents read/write)", "uploads": "загружает", "after every completed workout, and once a day after other changes": "после каждой завершённой тренировки и раз в день после других изменений", "Last backup:": "Последняя копия:", "No backup yet.": "Копии пока нет.", "Last error:": "Последняя ошибка:", "Token is stored only on this phone. Every backup is a GitHub commit, so old versions stay restorable.": "Токен хранится только на этом телефоне. Каждая копия — коммит GitHub, поэтому старые версии можно восстановить.", "Unlocked — Save + Backup now to lock again": "Разблокировано — «Сохранить + копия сейчас» снова заблокирует", "Backing up to GitHub…": "Сохранение копии в GitHub…", "Backed up to GitHub:": "Копия сохранена в GitHub:", "Backup failed:": "Ошибка копии:", "Backup already running — wait for it to finish": "Копия уже выполняется — дождитесь окончания", "Paste a GitHub token first": "Сначала вставьте токен GitHub", "Recovery active — restore first, backup blocked": "Активно восстановление — сначала восстановите, копия заблокирована", "Local backup failed:": "Ошибка локальной копии:", "Restored from GitHub": "Восстановлено из GitHub", "Restore failed:": "Ошибка восстановления:", "No local snapshot for this profile yet — finish a workout first": "Локального снимка для этого профиля пока нет — сначала завершите тренировку", "Local snapshot is damaged": "Локальный снимок повреждён", "Local snapshot is not valid app data": "Локальный снимок — не данные приложения", "Restored local snapshot ✓": "Локальный снимок восстановлен ✓", "Backed up ✓": "Копия сохранена ✓", "Backing up": "Сохранение копии", "Backup failed: no token": "Ошибка копии: нет токена", "timed out after 30s — check connection": "тайм-аут 30 с — проверьте соединение", "Choose your Strong export file. Any file can be selected — the app checks the contents.": "Выберите файл экспорта Strong. Можно выбрать любой файл — приложение проверит содержимое.", "Or paste the CSV text here:": "Или вставьте текст CSV сюда:", "Preview pasted CSV": "Предпросмотр вставленного CSV", "Paste the CSV text first": "Сначала вставьте текст CSV", "CSV exported": "CSV экспортирован", "Backup exported": "Копия экспортирована", "Imported:": "Импортировано:", "new sets": "новых подходов", "duplicates skipped": "дублей пропущено", "conflicts taken": "конфликтов взято", "Import preview": "Предпросмотр импорта", "Workouts in file": "Тренировок в файле", "New workouts": "Новых тренировок", "New sets": "Новых подходов", "Duplicates skipped": "Пропущено дублей", "Conflicts": "Конфликты", "Same date/workout/exercise/set but different values:": "Та же дата/тренировка/упражнение/подход, но другие значения:", "Keep mine": "Оставить мои", "Take import": "Взять из импорта", "Merge import": "Объединить импорт", "Import failed:": "Ошибка импорта:", "Backup restored": "Копия восстановлена", "Checking for updates…": "Проверка обновлений…", "Rate limited — see banner": "Лимит запросов — см. баннер", "Up to date": "Актуальная версия", "Update check failed — try later": "Проверка обновлений не удалась — попробуйте позже", "App updated": "Приложение обновлено", "Improvements and fixes": "Улучшения и исправления", "(current)": "(текущая)", "GitHub rate limit reached — updates paused. Wait up to": "Достигнут лимит GitHub — обновления на паузе. Подождите до", "Data recovery": "Восстановление данных", "Your saved data could not be read after the update. It has NOT been overwritten.": "Сохранённые данные не удалось прочитать после обновления. Они НЕ перезаписаны.", "Restore from cloud backup": "Восстановить из облачной копии", "Export raw data file": "Экспорт файла сырых данных", "Continue with empty app": "Продолжить с пустым приложением", "Saved data could not be read": "Сохранённые данные не удалось прочитать", "Your original data is preserved on this device — use Restore from cloud backup, or export the raw data first.": "Исходные данные сохранены на устройстве — восстановите из облачной копии или сначала экспортируйте сырые данные.", "Original preserved — restore from cloud backup.": "Исходные данные сохранены — восстановите из облачной копии.", "Could not save on this device": "Не удалось сохранить на устройстве", "storage unavailable": "хранилище недоступно", "Export a JSON backup now — data may not survive closing the app.": "Экспортируйте JSON-копию сейчас — данные могут не пережить закрытие приложения.", "Template updated": "Шаблон обновлён", "Calendar": "Календарь", "Superset: next exercise": "Суперсет: следующее упражнение", "Delete this template?": "Удалить этот шаблон?", "Backup button tapped": "Кнопка копии нажата", "Config error:": "Ошибка настроек:", "Backup error:": "Ошибка копии:", "mine": "моё", "import": "импорт", "…and": "…и", "more": "ещё", "set": "подход", "Local backup only — data stays on this phone": "Только локальная копия — данные остаются на этом телефоне", "Cloud backup via GitHub": "Облачная копия через GitHub", "New version": "Новая версия", "found — reopening": "найдена — перезапуск", "Bar = sets vs your busiest group · colour vs your 4-week average: green low, lime normal, yellow +10%, orange +30%, red +60% spike": "Полоса — подходы относительно самой загруженной группы · цвет — относительно среднего за 4 недели: зелёный мало, салатовый норма, жёлтый +10%, оранжевый +30%, красный +60% всплеск", "% vs avg": "% к среднему", "Weekly weigh-in": "Еженедельное взвешивание", "Monday check: enter your weight (kg).": "Проверка в понедельник: введите вес (кг).", "Save weight": "Сохранить вес", "Skip this week": "Пропустить на этой неделе", "Reminders": "Напоминания", "Monday weigh-in prompt": "Запрос веса по понедельникам"};
+let __ruCache=null,__ruApplying=false;
 function applyLanguage(){
+  if(__ruApplying)return;
   const lang=(state&&state.settings&&state.settings.language)||"en";
   document.documentElement.lang=lang;
   if(lang!=="ru")return;
+  __ruApplying=true;try{applyLanguageInner();}finally{__ruApplying=false;}}
+function applyLanguageInner(){
   /* exercise/workout/template/profile names stay exactly as written (English) */
-  const protect=[];try{const names=new Set();
+  const sig=[(state.exercises||[]).length,(state.templates||[]).length,(state.workouts||[]).length,state.live?state.live.name:"",state.settings?state.settings.name:""].join("|");
+  if(!__ruCache||__ruCache.sig!==sig){
+    const names=new Set();
     (state.exercises||[]).forEach(e=>{if(e.name)names.add(e.name);});
     (state.templates||[]).forEach(t=>{if(t.name)names.add(t.name);});
     (state.workouts||[]).forEach(w=>{if(w.name)names.add(w.name);});
     if(state.live&&state.live.name)names.add(state.live.name);
     if(state.settings&&state.settings.name)names.add(state.settings.name);
-    protect.push(...[...names].sort((a,b)=>b.length-a.length));}catch(e){}
-  const keys=Object.keys(RU_DICT).sort((a,b)=>b.length-a.length)
-    .map(k=>[k,new RegExp("(^|[^A-Za-z])"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![A-Za-z])","g")]);
+    const protect=[...names].sort((a,b)=>b.length-a.length);
+    const keys=Object.keys(RU_DICT).sort((a,b)=>b.length-a.length)
+      .map(k=>[k,new RegExp("(^|[^A-Za-z])"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![A-Za-z])","g")]);
+    __ruCache={sig,protect,keys};}
+  const protect=__ruCache.protect,keys=__ruCache.keys;
   const tr=t=>{const held=[];
     for(const n of protect){if(t.includes(n)){const ph="\uE000"+held.length+"\uE001";held.push(n);t=t.split(n).join(ph);}}
     for(const [k,re] of keys){if(t.includes(k))t=t.replace(re,(m,p1)=>p1+RU_DICT[k]);}
@@ -757,6 +791,8 @@ function applyLanguage(){
   const walk=n=>{
     if(n.nodeType===3){const t=tr(n.textContent);if(t!==n.textContent)n.textContent=t;}
     else if(n.nodeType===1&&["SCRIPT","STYLE","TEXTAREA"].indexOf(n.tagName)<0){
+      if(n.dataset&&n.dataset.noI18n!=null)return;
+      if(n.id==="live-elapsed"||n.id==="rest-t"||n.id==="mini-elapsed")return;
       if(n.tagName==="OPTION"&&!n.hasAttribute("value"))return;
       if(n.placeholder)n.placeholder=tr(n.placeholder);
       if(n.title)n.title=tr(n.title);
@@ -767,6 +803,9 @@ function applyLanguage(){
 }
 
 function render(){trackView();applyTheme();chartRegistry={};let html="";
+  const __ae=document.activeElement;let __focus=null;
+  if(__ae&&(__ae.tagName==="INPUT"||__ae.tagName==="TEXTAREA"||__ae.tagName==="SELECT")&&__ae.id)
+    __focus={id:__ae.id,start:__ae.selectionStart,end:__ae.selectionEnd};
   if(view.screen==="live")html=liveHTML();
   else if(view.screen==="template")html=templateDetailHTML(view.params.id);
   else if(view.screen==="template-edit")html=templateEditHTML(view.params);
@@ -778,7 +817,10 @@ function render(){trackView();applyTheme();chartRegistry={};let html="";
   else if(view.screen==="records-history")html=recordsHistoryHTML(view.params.name);
   else html={profile:profileHTML,history:historyHTML,workout:workoutTabHTML,exercises:exercisesHTML,measure:measureHTML}[view.tab]();
   $("#app").innerHTML=html+liveBarHTML()+navHTML();
-  attachSentinel();renderBanner();renderOverlay();drawCharts();}
+  attachSentinel();renderBanner();renderOverlay();drawCharts();
+  if(__focus){const el=document.getElementById(__focus.id);
+    if(el&&document.activeElement!==el){try{el.focus({preventScroll:true});
+      if(__focus.start!=null&&el.setSelectionRange)el.setSelectionRange(__focus.start,__focus.end);}catch(e){}}}}
 function renderOverlay(){const o=$("#overlay");if(!o)return;
   o.innerHTML=(modal?'<div class="modalback'+(modalFull?" full":"")+(modalCenter?" center":"")+'" data-action="modal-back"><div class="modal'+(modalFull?" full":"")+'">'+modal+"</div></div>":"")+restBarHTML();}
 function openModal(html,full,center){setTimeout(fitDiagrams,30);modal=html;modalFull=!!full;modalCenter=!!center;renderOverlay();}
@@ -812,7 +854,7 @@ function drawLineChart(cv,spec){const dpr=window.devicePixelRatio||1;const W=cv.
 /* ---------- Workout tab / templates ---------- */
 function templateCard(t){const summary=t.exercises.map(te=>{const e=exById(te.exerciseId);return te.sets+" x "+(e?e.name:"?");}).join(", ");
   const last=lastPerformed(t.name);
-  return '<div class="card tcard" data-action="open-template" data-id="'+t.id+'"><button class="dots" data-action="template-menu" data-id="'+t.id+'">•••</button><h4>'+esc(t.name)+'</h4><p>'+esc(summary)+'</p><div class="muted">🕐 '+(last?relDays(last):"never")+"</div></div>";}
+  return '<div class="card tcard" data-action="open-template" data-id="'+esc(t.id)+'"><button class="dots" data-action="template-menu" data-id="'+esc(t.id)+'">•••</button><h4>'+esc(t.name)+'</h4><p>'+esc(summary)+'</p><div class="muted">🕐 '+(last?relDays(last):"never")+"</div></div>";}
 function workoutTabHTML(){const mine=state.templates.filter(t=>!t.example),examples=state.templates.filter(t=>t.example);
   return '<div class="topbar"><h1>Workout</h1></div><div class="wrap"><h2 class="big">Quick start</h2>'+
   '<button class="btn" data-action="start-empty">Start an empty workout</button>'+
@@ -821,17 +863,19 @@ function workoutTabHTML(){const mine=state.templates.filter(t=>!t.example),examp
   (examples.length?"<h3 class='sec'>Example Templates ("+examples.length+")</h3><div class='grid2'>"+examples.map(templateCard).join("")+"</div>":"")+"</div>";}
 function iconSlug(name){if(name==="Bench Press (Barbell)")return "bench-press-barbell-v2";return name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
 function exIcon(e,size){if(e&&e.iconImg)return '<span class="avatar"><img src="'+esc(e.iconImg)+'" alt=""></span>';
-  if(e)return '<span class="avatar"><img src="assets/icons/'+iconSlug(e.name)+'.svg" alt="" onerror="this.outerHTML=\''+esc(e.name.charAt(0).toUpperCase())+'\'"></span>';
+  if(e)return '<span class="avatar"><img src="assets/icons/'+iconSlug(e.name)+'.svg" alt="" data-icon-fallback="'+esc(e.name.charAt(0).toUpperCase())+'"></span>';
   return '<span class="avatar">?</span>';}
+if(typeof document!=="undefined")document.addEventListener("error",ev=>{const t=ev.target;
+  if(t&&t.tagName==="IMG"&&t.dataset&&t.dataset.iconFallback!=null)t.outerHTML=t.dataset.iconFallback;},true);
 function templateDetailHTML(id){const t=state.templates.find(x=>x.id===id);if(!t)return '<div class="wrap">Template not found</div>';
   const last=lastPerformed(t.name);
-  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1></h1><button class="iconbtn" data-action="template-menu" data-id="'+t.id+'">⋮</button></div><div class="wrap">'+
+  return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1></h1><button class="iconbtn" data-action="template-menu" data-id="'+esc(t.id)+'">⋮</button></div><div class="wrap">'+
   '<h2 class="big">'+esc(t.name)+'</h2><p class="muted">Last performed: '+(last?relDays(last):"never")+"</p>"+
   t.exercises.map(te=>{const e=exById(te.exerciseId);if(!e)return "";
     return '<button class="exrow" data-action="open-exercise" data-name="'+esc(e.name)+'">'+exIcon(e)+'<span><span class="nm">'+te.sets+" × "+esc(e.name)+'</span><br><span class="bp">'+esc(e.bodyPart)+"</span></span></button>";}).join("")+
-  '<button class="btn" data-action="start-template" data-id="'+t.id+'" style="margin-top:18px">Start workout</button>'+
-  '<button class="btn secondary" data-action="edit-template" data-id="'+t.id+'" style="margin-top:10px">Edit template</button>'+
-  '<button class="btn secondary" data-action="edit-template-add" data-id="'+t.id+'" style="margin-top:10px">+ Add exercise to template</button></div>';}
+  '<button class="btn" data-action="start-template" data-id="'+esc(t.id)+'" style="margin-top:18px">Start workout</button>'+
+  '<button class="btn secondary" data-action="edit-template" data-id="'+esc(t.id)+'" style="margin-top:10px">Edit template</button>'+
+  '<button class="btn secondary" data-action="edit-template-add" data-id="'+esc(t.id)+'" style="margin-top:10px">+ Add exercise to template</button></div>';}
 let templateDraft=null;
 function templateEditHTML(params){if(!templateDraft){const t=params.id?state.templates.find(x=>x.id===params.id):null;
     templateDraft=t?JSON.parse(JSON.stringify(t)):{id:null,name:"",example:false,exercises:[]};}
@@ -842,7 +886,7 @@ function templateEditHTML(params){if(!templateDraft){const t=params.id?state.tem
   d.exercises.map((te,i)=>{const e=exById(te.exerciseId);return '<div class="card row spread exblock"><button class="dragname" style="text-align:left;flex:1" data-action="open-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'"><b>'+esc(e?e.name:"?")+' ›</b><br><span class="muted">'+te.sets+' sets · tap to look inside</span></button><span class="row"><button class="iconbtn" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'" title="Edit exercise">✎</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1">−</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1">＋</button><button class="iconbtn" data-action="tpl-up" data-i="'+i+'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button><button class="iconbtn" data-action="tpl-remove" data-i="'+i+'">✕</button></span></div>';}).join("")+
   '<button class="btn secondary" data-action="tpl-add-exercise">+ Add exercise</button>'+
   '<button class="btn" data-action="save-template" style="margin-top:12px">Save template</button>'+
-  (d.id?'<button class="btn danger" data-action="delete-template" data-id="'+d.id+'" style="margin-top:14px">Delete template</button>':"")+"</div>";}
+  (d.id?'<button class="btn danger" data-action="delete-template" data-id="'+esc(d.id)+'" style="margin-top:14px">Delete template</button>':"")+"</div>";}
 /* ---------- live workout ---------- */
 function blankSet(){return {weight:null,reps:null,seconds:null,distance:null,rpe:null,type:"normal",done:false};}
 function startWorkout(name,templateId,exerciseList,opts){opts=opts||{};
@@ -851,8 +895,13 @@ function startWorkout(name,templateId,exerciseList,opts){opts=opts||{};
     exercises:exerciseList.map(e=>({exerciseId:e.exerciseId,name:e.name,note:e.note||"",group:e.group||"",rest:e.rest,
       sets:e.sets.map(s=>({...blankSet(),...s}))}))};
   save();view={tab:"workout",screen:"live",params:{}};updateWakeLock();render();}
-function startFromTemplate(t){startWorkout(t.name,t.id,t.exercises.map(te=>{const e=exById(te.exerciseId);
-  return {exerciseId:te.exerciseId,name:e.name,note:e.note||"",rest:e.rest,sets:Array.from({length:te.sets},blankSet)};}));}
+function startFromTemplate(t){const list=[],missing=[];
+  for(const te of t.exercises){const e=exById(te.exerciseId);
+    if(!e){missing.push(te.exerciseId);continue;}
+    list.push({exerciseId:te.exerciseId,name:e.name,note:e.note||"",group:te.group||"",rest:te.rest!=null?te.rest:e.rest,sets:Array.from({length:te.sets},blankSet)});}
+  if(missing.length)toast(missing.length+" template exercise(s) missing — skipped");
+  if(!list.length){toast("Template has no available exercises");return;}
+  startWorkout(t.name,t.id,list);}
 function liveRestFor(ex){if(!state.settings.restSimple)return state.settings.restDefault;
   const e=exById(ex.exerciseId);return ex.rest||(e?e.rest:state.settings.restDefault)||state.settings.restDefault;}
 function prevLabel(s,type){if(!s)return "—";if(s.seconds&&!s.reps)return fmtClock(s.seconds);
@@ -864,7 +913,7 @@ function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live w
    '<h1 style="text-align:center" id="live-elapsed">'+fmtClock(liveElapsed())+'</h1>'+
    '<button class="finishbtn" data-action="finish">FINISH</button></div><div class="wrap">'+
    '<div class="row"><h2 class="big" style="flex:1">'+esc(w.name)+'</h2><button class="iconbtn blue" data-action="live-menu">•••</button></div>'+
-   (w.notes?'<div class="notebar">'+esc(w.notes)+"</div>":"");
+   (w.notes?'<div class="notebar" data-no-i18n>'+esc(w.notes)+"</div>":"");
   let lastGroup=null;
   w.exercises.forEach((ex,ei)=>{const e=exById(ex.exerciseId);const type=e?e.type:"weighted";
     const prev=previousSets(ex.name,w.templateId);
@@ -876,7 +925,7 @@ function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live w
      '<button class="linkbtn" data-action="plate-calc" data-ei="'+ei+'" title="Plate calculator">⚖</button>'+
      '<button class="iconbtn blue" data-action="live-ex-menu" data-ei="'+ei+'">•••</button></div>';
     if(ex.name==="Ab Wheel")html+='<label class="fl">Extension (cm)</label><input data-note-ei="'+ei+'" value="'+esc(ex.note)+'" placeholder="e.g. 126cm">';
-    else if(ex.note)html+='<div class="notebar">'+esc(ex.note)+"</div>";
+    else if(ex.note)html+='<div class="notebar" data-no-i18n>'+esc(ex.note)+"</div>";
     const wHead=type==="weighted"?weightUnitLabel().toUpperCase():"(+"+weightUnitLabel().toUpperCase()+")";
     html+='<table class="sets"><colgroup><col style="width:9%"><col style="width:24%"><col style="width:27%"><col style="width:26%"><col style="width:14%"></colgroup><tr><th>SET</th><th>PREVIOUS</th><th>'+wHead+"</th><th>"+(type==="timed"?"TIME":"REPS")+"</th><th>✓</th></tr>";
     ex.sets.forEach((s,si)=>{const p=prev[si];const locked=s.done&&state.settings.lockCompleted;
@@ -926,11 +975,16 @@ function tickSound(){
 }
 
 function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];const e=exById(ex.exerciseId);const type=e?e.type:"weighted";
-  if(s.done){s.done=false;save();render();return;}
+  if(s.done){s.done=false;stopRest();save();render();return;}
   const prev=previousSets(ex.name,w.templateId)[si];
   if(s.weight==null){const g=greyValue(ex,si,"weight");s.weight=g!=null?g:(prev?prev.weight:null);}
   if(type==="timed"){if(s.seconds==null){const g=greyValue(ex,si,"seconds");s.seconds=g!=null?g:(prev?prev.seconds:null);}}
   else if(s.reps==null){const g=greyValue(ex,si,"reps");s.reps=g!=null?g:(prev?prev.reps:null);}
+  if((s.weight!=null&&!(s.weight>=0))||(s.reps!=null&&!(s.reps>0))||(s.seconds!=null&&!(s.seconds>0))){toast("Enter a valid value first");return;}
+  if(type==="timed"){if(!(s.seconds>0)){toast("Enter a time first");return;}}
+  else if(!(s.reps>0)){toast("Enter reps first");return;}
+  if(type==="weighted"&&!(s.weight>=0)){toast("Enter weight first");return;}
+  if(type==="bodyweight"&&s.weight!=null&&!(s.weight>=0)){toast("Enter a valid weight");return;}
   s.done=true;tickSound();if(si===0){propagateField(ex,"weight");propagateField(ex,"reps");propagateField(ex,"seconds");}
   save();render();
   if(isLastInGroup(ei))startRest(liveRestFor(ex));else toast("Superset: next exercise");}
@@ -942,7 +996,7 @@ function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
     exercises:exercises.map(ex=>({exerciseId:ex.exerciseId,name:ex.name,note:ex.note,group:ex.group||"",rest:liveRestFor(ex),sets:ex.sets.map(s=>{const c={...s,done:true};delete c.touched;return c;})}))};
   const others=state.workouts.filter(x=>x.id!==saved.id);
   const prs=prEvents([...others,saved],exTypeOf,bwAt,state.settings.xrmFormula)
-    .filter(e=>e.date===saved.date&&e.workout===saved.name);
+    .filter(e=>e.workoutId?e.workoutId===saved.id:(e.date===saved.date&&e.workout===saved.name));
   const vol=workoutVolume(saved,exTypeOf,bwAt);
   const changedTemplate=!w.editingId&&w.templateId&&state.settings.updateTemplatePrompt&&templateChanged(w);
   if(w.editingId){const i=state.workouts.findIndex(x=>x.id===w.editingId);if(i>=0)state.workouts[i]=saved;else state.workouts.push(saved);}
@@ -952,20 +1006,22 @@ function finishWorkout(incompleteMode){const w=state.live;if(!w)return;
   toast("Workout saved"+(prs.length?" · "+prs.length+" PR"+(prs.length>1?"s":"")+" 🏆":""));
   if(changedTemplate){pendingTemplateUpdate=saved;
     openModal("<h3>Update template?</h3><p class='muted'>Template changed during workout.</p>"+
-     '<button class="btn" data-action="update-template-from-live" data-id="'+w.templateId+'">Update template</button>'+
+     '<button class="btn" data-action="update-template-from-live" data-id="'+esc(w.templateId)+'">Update template</button>'+
      '<button class="btn secondary" data-action="modal-close" style="margin-top:10px">Keep template as is</button>');}
   ghBackupAfterWorkout();
 }
 let pendingTemplateUpdate=null;let swipedSet=null;
 function templateChanged(w){const t=state.templates.find(x=>x.id===w.templateId);if(!t)return false;
   if(t.exercises.length!==w.exercises.length)return true;
-  return t.exercises.some((te,i)=>te.exerciseId!==w.exercises[i].exerciseId||te.sets!==w.exercises[i].sets.length);}
+  return t.exercises.some((te,i)=>{const ex=w.exercises[i];
+    return te.exerciseId!==ex.exerciseId||te.sets!==ex.sets.filter(s=>s.done).length
+      ||(te.group||"")!==(ex.group||"")||(te.rest!=null&&ex.rest!=null&&te.rest!==ex.rest);});}
 /* exercise picker modal; mode: live | template | dashboard */
 let pickerMode=null,pickerQuery="";
 function pickerListHTML(){const counts=exerciseCounts();const q=pickerQuery.toLowerCase();
   const list=state.exercises.filter(e=>!e.archived&&e.name.toLowerCase().includes(q))
     .sort((a,b)=>(counts[b.name]||0)-(counts[a.name]||0)||a.name.localeCompare(b.name));
-  return list.map(e=>'<button class="exrow" data-action="pick-exercise" data-id="'+e.id+'">'+exIcon(e)+'<span><span class="nm">'+esc(e.name)+'</span><br><span class="bp">'+esc(e.bodyPart)+'</span></span><span class="cnt">'+(counts[e.name]||0)+"</span></button>").join("")
+  return list.map(e=>'<button class="exrow" data-action="pick-exercise" data-id="'+esc(e.id)+'">'+exIcon(e)+'<span><span class="nm">'+esc(e.name)+'</span><br><span class="bp">'+esc(e.bodyPart)+'</span></span><span class="cnt">'+(counts[e.name]||0)+"</span></button>").join("")
    ||'<p class="muted">No exercises match.</p>';}
 function pickerHTML(){
   return "<h3>Add exercise</h3><input class='searchbox' id='picker-search' placeholder='Search exercises' value='"+esc(pickerQuery)+"'>"+
@@ -996,12 +1052,13 @@ function fitDiagrams(){document.querySelectorAll(".fit-wrap").forEach(wrap=>{
 function plateCalcHTML(){const p=plateState;const bar=state.settings.bars[p.barIdx]||{name:"Bar",weight:0};
   const isDb=/dumbbell/i.test(bar.name);
   const res=plateCalc(p.target,bar.weight,state.settings.plates,p.pair?4:2);
-  const show=(r,label)=>r?'<div class="kv"><span>'+label+'</span><b>'+trimNum(r.total)+' kg'+(p.pair?" each":"")+'</b></div>'+
+  const u=weightUnitLabel(),dw=v=>dispWeight(v);
+  const show=(r,label)=>r?'<div class="kv"><span>'+label+'</span><b>'+dw(r.total)+' '+u+(p.pair?" each":"")+'</b></div>'+
     plateDiagramHTML(r.combo,isDb,bar)+
-    '<p style="text-align:center">Per side: <b>'+trimNum(r.perSide)+' kg</b>'+(r.combo.length?" — "+r.combo.map(c=>trimNum(c.w)+" kg × "+c.n).join(" + "):" (bar only)")+"</p>":"";
+    '<p style="text-align:center">Per side: <b>'+dw(r.perSide)+' '+u+'</b>'+(r.combo.length?" — "+r.combo.map(c=>dw(c.w)+" "+u+" × "+c.n).join(" + "):" (bar only)")+"</p>":"";
   return "<h3>"+(p.exerciseName?esc(p.exerciseName)+" — ":"")+"Plates per side</h3>"+
-   '<label class="fl">Assigned bar / dumbbell</label><select id="plate-bar">'+state.settings.bars.map((b,i)=>'<option value="'+i+'"'+(i===p.barIdx?" selected":"")+">"+esc(b.name)+" ("+trimNum(b.weight)+" kg)</option>").join("")+"</select>"+
-   '<label class="fl">Target weight (kg)'+(p.pair?" — each dumbbell":"")+'</label><input id="plate-target" inputmode="decimal" value="'+trimNum(p.target)+'">'+
+   '<label class="fl">Assigned bar / dumbbell</label><select id="plate-bar">'+state.settings.bars.map((b,i)=>'<option value="'+i+'"'+(i===p.barIdx?" selected":"")+">"+esc(b.name)+" ("+dw(b.weight)+" "+u+")</option>").join("")+"</select>"+
+   '<label class="fl">Target weight ('+u+')'+(p.pair?" — each dumbbell":"")+'</label><input id="plate-target" inputmode="decimal" value="'+dw(p.target)+'">'+
    '<div class="switchrow"><span>Dumbbell pair</span><input type="checkbox" class="sw" id="plate-pair" '+(p.pair?"checked":"")+'></div>'+
    '<button class="btn" data-action="plate-recalc" style="margin:12px 0">Calculate</button>'+
    (res.exact?show(res.exact,p.pair?"Each dumbbell":"Total"):"<p class='muted'>Exact weight not loadable with your plates. Nearest:</p>"+
@@ -1046,8 +1103,11 @@ if(typeof window!=="undefined")window.addEventListener("message",ev=>{const fr=d
     const u=new SpeechSynthesisUtterance(ev.data.text);u.pitch=1;u.rate=1.3;u.volume=2;
     setTimeout(()=>{try{speechSynthesis.speak(u);}catch(e){}},60);}catch(e){}return;}
   if(!ev.data||ev.data.type!=="abs-stop"||!absT||!state.live)return;
-  const ex=state.live.exercises[absT.ei];if(!ex)return;const st=ex.sets[absT.si];if(!st)return;
-  st.seconds=ev.data.seconds;save();
+  let ex=state.live.exercises[absT.ei];
+  if(!ex||(absT.exName&&ex.name!==absT.exName))ex=state.live.exercises.find(e=>e.name===absT.exName);
+  if(!ex)return;const st=ex.sets[absT.si];if(!st)return;
+  st.seconds=ev.data.seconds;st.done=ev.data.seconds>0;save();absClose();
+  if(st.done&&isLastInGroup(state.live.exercises.indexOf(ex)))startRest(liveRestFor(ex));
   toast("Time "+fmtClock(ev.data.seconds)+" filled in set "+(absT.si+1));});
 
 /* ---------- Exercise library (free-exercise-db, public domain) ---------- */
@@ -1110,24 +1170,28 @@ function openLibrary(){openModal('<h2>Exercise library</h2><p class="muted small
     const l=$("#lib-list");if(l)l.innerHTML=libraryListHTML();});
   loadLibrary(()=>{const l=$("#lib-list");if(l)l.innerHTML=libraryListHTML();});}
 /* ---------- History ---------- */
-let historyQuery="",historyCal=false,historyDay=null,calMonth=null;
+let historyQuery="",historyCal=false,historyDay=null,calMonth=null,historyLimit=60;
 function historyListHTML(){const q=historyQuery.toLowerCase();
   let list=[...state.workouts].sort((a,b)=>a.date<b.date?1:-1)
     .filter(w=>!q||w.name.toLowerCase().includes(q)||w.exercises.some(e=>e.name.toLowerCase().includes(q)))
     .filter(w=>!historyDay||w.date.slice(0,10)===historyDay);
   const prs=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula);
-  const prByKey={};prs.forEach(e=>{const k=e.date+"|"+e.workout;prByKey[k]=(prByKey[k]||0)+1;});
+  const prByKey={};prs.forEach(e=>{const k=e.workoutId||(e.date+"|"+e.workout);prByKey[k]=(prByKey[k]||0)+1;});
+  const monthCounts={};for(const w of list){const d=parseLocalDate(w.date);
+    if(d){const mk=(isRu()?MONTHS_RU_NOM:MONTHS)[d.getMonth()]+" "+d.getFullYear();monthCounts[mk]=(monthCounts[mk]||0)+1;}}
+  const totalList=list.length;list=list.slice(0,historyLimit);
   let html="";
   if(!list.length)html+='<p class="muted">No workouts yet. Import your Strong CSV in Profile → Settings → Data management, or start a workout.</p>';
   let curMonth="";
   for(const w of list){const d=parseLocalDate(w.date);const mk=d?(isRu()?MONTHS_RU_NOM:MONTHS)[d.getMonth()]+" "+d.getFullYear():"";
-    if(mk!==curMonth){curMonth=mk;const count=list.filter(x=>{const dd=parseLocalDate(x.date);return dd&&(isRu()?MONTHS_RU_NOM:MONTHS)[dd.getMonth()]+" "+dd.getFullYear()===mk;}).length;
+    if(mk!==curMonth){curMonth=mk;const count=monthCounts[mk]||0;
       html+='<div class="row spread"><h2 class="big" style="font-size:26px">'+esc(mk)+'</h2><span class="muted">'+count+" workouts</span></div>";}
     const vol=workoutVolume(w,exTypeOf,bwAt);
-    html+='<div class="card" data-action="open-workout" data-id="'+w.id+'"><h4 style="margin:0;font-size:19px">'+esc(w.name)+'</h4><div class="muted">'+fmtDateTime(w.date)+'</div><div class="histcols"><div><h5>Sets</h5>'+
+    html+='<div class="card" data-action="open-workout" data-id="'+esc(w.id)+'"><h4 style="margin:0;font-size:19px">'+esc(w.name)+'</h4><div class="muted">'+fmtDateTime(w.date)+'</div><div class="histcols"><div><h5>Sets</h5>'+
      w.exercises.map(ex=>ex.sets.length+" × "+esc(ex.name)).join("<br>")+'</div><div><h5>Best set</h5>'+
      w.exercises.map(ex=>{const b=bestSetOf(ex,exTypeOf(ex),bwAt(w.date),state.settings.xrmFormula);return b?esc(fmtSet(b,exTypeOf(ex))):"—";}).join("<br>")+
-     '</div></div><div class="cardfoot"><span>🕐 '+fmtDur(w.durationSec)+'</span><span>🏋 '+trimNum(Math.round(vol))+' kg</span><span>🏆 '+(prByKey[w.date+"|"+w.name]||0)+" PRs</span></div></div>";}
+     '</div></div><div class="cardfoot"><span>🕐 '+fmtDur(w.durationSec)+'</span><span>🏋 '+trimNum(Math.round(vol))+' kg</span><span>🏆 '+(prByKey[w.id]||prByKey[w.date+"|"+w.name]||0)+" PRs</span></div></div>";}
+  if(totalList>list.length)html+='<button class="btn secondary" data-action="history-more">Show more ('+list.length+' of '+totalList+')</button>';
   return html;}
 function historyHTML(){
   return '<div class="topbar"><h1>History</h1><button class="iconbtn" data-action="toggle-calendar" title="Calendar">📅</button></div><div class="wrap">'+
@@ -1149,22 +1213,22 @@ function calendarHTML(){const now=new Date();if(!calMonth)calMonth={y:now.getFul
 function workoutDetailHTML(id){const w=state.workouts.find(x=>x.id===id);if(!w)return '<div class="wrap">Workout not found</div>';
   const vol=workoutVolume(w,exTypeOf,bwAt);
   const prCount=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula)
-    .filter(p=>p.date===w.date&&p.workout===w.name).length;
+    .filter(p=>p.workoutId?p.workoutId===w.id:(p.date===w.date&&p.workout===w.name)).length;
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1></h1>'+
-   '<button class="iconbtn" data-action="share-workout" data-id="'+w.id+'" title="Share">\u2b06</button>'+
-   '<button class="iconbtn" data-action="workout-menu" data-id="'+w.id+'">\u22ee</button></div><div class="wrap">'+
+   '<button class="iconbtn" data-action="share-workout" data-id="'+esc(w.id)+'" title="Share">\u2b06</button>'+
+   '<button class="iconbtn" data-action="workout-menu" data-id="'+esc(w.id)+'">\u22ee</button></div><div class="wrap">'+
    '<h2 class="big" style="font-size:40px">'+esc(w.name)+'</h2>'+
    '<p class="muted" style="font-size:17px">'+fmtDateTime(w.date)+'</p>'+
-   (w.notes?'<div class="notebar">'+esc(w.notes)+"</div>":"")+
+   (w.notes?'<div class="notebar" data-no-i18n>'+esc(w.notes)+"</div>":"")+
    w.exercises.map(ex=>'<div style="margin:20px 0"><b style="font-size:18px">'+esc(ex.name)+'</b>'+
-     (ex.note?'<div class="notebar">'+esc(ex.note)+"</div>":"")+
+     (ex.note?'<div class="notebar" data-no-i18n>'+esc(ex.note)+"</div>":"")+
      '<div style="color:var(--muted);line-height:1.65;font-size:17px;margin-top:6px">'+
      ex.sets.map((st,i)=>'<div>'+(st.type!=="normal"?SET_TYPE_LABEL[st.type]:i+1)+'&nbsp;&nbsp;'+esc(fmtSet(st,exTypeOf(ex)))+(st.rpe?' <span class="rpe" style="display:inline">RPE '+trimNum(st.rpe)+'</span>':"")+'</div>').join("")+
      '</div></div>').join("")+
    '<div class="cardfoot" style="font-size:17px"><span>\u23f1 '+fmtDur(w.durationSec)+'</span><span>🏋 '+trimNum(Math.round(vol))+' kg</span><span>🏆 '+prCount+' PRs</span></div>'+
-   '<button class="btn" data-action="repeat-workout" data-id="'+w.id+'" style="margin-top:36px">Perform again</button>'+
-   '<button class="btn secondary" data-action="share-workout" data-id="'+w.id+'" style="margin-top:10px">Share / copy text</button>'+
-   '<button class="btn danger" data-action="delete-workout" data-id="'+w.id+'" style="margin-top:10px">Delete workout</button>'+
+   '<button class="btn" data-action="repeat-workout" data-id="'+esc(w.id)+'" style="margin-top:36px">Perform again</button>'+
+   '<button class="btn secondary" data-action="share-workout" data-id="'+esc(w.id)+'" style="margin-top:10px">Share / copy text</button>'+
+   '<button class="btn danger" data-action="delete-workout" data-id="'+esc(w.id)+'" style="margin-top:10px">Delete workout</button>'+
    '</div>';}
 /* ---------- Exercises ---------- */
 let exerciseQuery="",showArchived=false;
@@ -1194,8 +1258,8 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
   if(tab==="about"){const lib=!e.picture?libEntryFor(e.name):null;
     if(!libData&&(LIB_MAP[e.name]||e.name))loadLibrary();
     html+=(lib?libAboutHTML(lib):"")+(e.picture?'<img class="bigpic" src="\'+esc(e.picture)+\'" alt="">':'<div class="card" style="text-align:center;padding:36px"><span class="avatar" style="width:84px;height:84px;font-size:38px;margin:auto">'+esc(e.name.charAt(0))+'</span><p class="muted">No picture/GIF yet — add one via Edit</p></div>')+
-    (e.note?'<div class="notebar">'+esc(e.note)+"</div>":"")+
-     (lib?"":"<h3 class='sec'>Instructions</h3>")+(e.instructions?'<div style="white-space:pre-wrap;line-height:1.5">'+esc(e.instructions)+"</div>":(lib?"":'<p class="muted">No instructions yet.</p>'))+
+    (e.note?'<div class="notebar" data-no-i18n>'+esc(e.note)+"</div>":"")+
+     (lib?"":"<h3 class='sec'>Instructions</h3>")+(e.instructions?'<div data-no-i18n style="white-space:pre-wrap;line-height:1.5">'+esc(e.instructions)+"</div>":(lib?"":'<p class="muted">No instructions yet.</p>'))+
     "<h3 class='sec'>Body part</h3><p>"+esc(e.bodyPart)+"</p><h3 class='sec'>Category</h3><p>"+esc(e.category)+"</p>"+
     "<h3 class='sec'>Preferences</h3><div class='kv'><span>Type</span><b>"+esc(e.type)+"</b></div><div class='kv'><span>Rest timer</span><b>"+fmtClock(e.rest||120)+"</b></div>"+
     '<div class="kv"><span>Assigned bar</span><b>'+(e.bar?esc(e.bar)+(e.dbPair?" (pair)":""):"None")+"</b></div>"+
@@ -1204,21 +1268,21 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
   else if(tab==="history"){const prs=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula).filter(p=>p.exercise===e.name);
     if(!sessions.length)html+='<p class="muted">No sessions yet.</p>';
     html+=sessions.map(({w,ex})=>'<div class="card"><b style="font-size:18px">'+esc(w.name)+'</b><div class="muted">'+fmtDateTime(w.date)+'</div>'+
-     '<div class="histcols"><div><h5>Sets Performed</h5>'+ex.sets.map((s,i)=>{const badges=prs.filter(p=>p.date===w.date&&p.set&&p.set.weight===s.weight&&p.set.reps===s.reps&&p.set.seconds===s.seconds);
+     '<div class="histcols"><div><h5>Sets Performed</h5>'+ex.sets.map((s,i)=>{const badges=prs.filter(p=>(p.workoutId?p.workoutId===w.id:p.date===w.date)&&p.set&&p.set.weight===s.weight&&p.set.reps===s.reps&&p.set.seconds===s.seconds);
         return (i+1)+"&nbsp;&nbsp;"+esc(fmtSet(s,e.type))+badges.map(b=>' <span class="badge">🏆 '+esc(b.kind)+"</span>").join("");}).join("<br>")+
-     '</div><div><h5>1RM</h5>'+ex.sets.map(s=>{const load=e.type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0);
+     '</div><div><h5>1RM</h5>'+ex.sets.map(s=>{const load=e.type==="bodyweight"?bwAt(w.date)+(s.weight||0):(s.weight||0);
         return s.reps&&load?Math.round(est1RM(load,s.reps,state.settings.xrmFormula)):"—";}).join("<br>")+"</div></div></div>").join("");}
   else if(tab==="charts"){const chrono=[...sessions].reverse().filter(({w})=>withinChartMonths(w.date));
-    const mk=fn=>chrono.map(({w,ex})=>({y:fn(ex),label:(isRu()?MONTHS_RU:MONTHS)[parseLocalDate(w.date).getMonth()].slice(0,3).toUpperCase()}));
-    const best1=ex=>Math.max(0,...ex.sets.filter(s=>s.type!=="warmup"&&s.reps).map(s=>est1RM(e.type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
-    const maxW=ex=>Math.max(0,...ex.sets.map(s=>s.weight||0));
-    const vol=ex=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,state.settings.bodyweight),0);
+    const mk=fn=>chrono.map(({w,ex})=>({y:fn(ex,w),label:(isRu()?MONTHS_RU:MONTHS)[parseLocalDate(w.date).getMonth()].slice(0,3).toUpperCase()}));
+    const best1=(ex,w)=>Math.max(0,...ex.sets.filter(s=>s.type!=="warmup"&&s.reps).map(s=>est1RM(e.type==="bodyweight"?bwAt(w.date)+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
+    const maxW=ex=>Math.max(0,...ex.sets.filter(s=>s.type!=="warmup").map(s=>s.weight||0));
+    const vol=(ex,w)=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,bwAt(w.date)),0);
     html+=[["Best set (est. 1RM)",mk(best1)],["Best set (max weight)",mk(maxW)],["Total volume (kg)",mk(vol)]]
       .map(([t,pts],i)=>'<div class="card"><b>'+t+"</b>"+chartCanvas("exchart"+i,pts)+"</div>").join("");}
   else{const allSets=sessions.flatMap(({w,ex})=>ex.sets.filter(s=>s.type!=="warmup").map(s=>({s,date:w.date})));
-    const load=s=>e.type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0);
-    const est=Math.max(0,...allSets.filter(x=>x.s.reps).map(x=>est1RM(load(x.s),x.s.reps,state.settings.xrmFormula)));
-    const maxVol=Math.max(0,...sessions.map(({ex})=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,state.settings.bodyweight),0)));
+    const load=(s,date)=>e.type==="bodyweight"?bwAt(date)+(s.weight||0):(s.weight||0);
+    const est=Math.max(0,...allSets.filter(x=>x.s.reps).map(x=>est1RM(load(x.s,x.date),x.s.reps,state.settings.xrmFormula)));
+    const maxVol=Math.max(0,...sessions.map(({w,ex})=>ex.sets.reduce((a,s)=>a+setVolume(s,e.type,bwAt(w.date)),0)));
     const maxW=Math.max(0,...allSets.map(x=>x.s.weight||0));
     html+='<div class="muted" style="letter-spacing:.1em">PERSONAL RECORDS</div>'+
      '<div class="kv"><span>Estimated 1RM</span><b>'+trimNum(Math.round(est))+' kg</b></div>'+
@@ -1226,9 +1290,9 @@ function exerciseDetailHTML(params){const e=exByName(params.name);if(!e)return '
      '<div class="kv"><span>Max weight</span><b>'+trimNum(maxW)+' kg</b></div>'+
      '<button class="btn" data-action="records-history" data-name="'+esc(e.name)+'" style="margin:14px 0">View records history</button>'+
      '<table class="sets"><tr><th>REPS</th><th>BEST PERFORMANCE</th><th>ESTIMATED</th></tr>'+
-     Array.from({length:12},(_,i)=>i+1).map(r=>{const cand=allSets.filter(x=>x.s.reps>=r&&load(x.s));
-        const best=cand.sort((a,b)=>load(b.s)-load(a.s))[0];
-        return "<tr><td>"+r+"</td><td>"+(best?trimNum(load(best.s))+" kg (×"+best.s.reps+")<br><span class='muted small'>"+fmtDateShort(best.date)+"</span>":"—")+"</td><td>"+(est?trimNum(Math.round(weightForReps(est,r,state.settings.xrmFormula)))+" kg":"—")+"</td></tr>";}).join("")+"</table>";}
+     Array.from({length:12},(_,i)=>i+1).map(r=>{const cand=allSets.filter(x=>x.s.reps>=r&&load(x.s,x.date));
+        const best=cand.sort((a,b)=>load(b.s,b.date)-load(a.s,a.date))[0];
+        return "<tr><td>"+r+"</td><td>"+(best?trimNum(load(best.s,best.date))+" kg (×"+best.s.reps+")<br><span class='muted small'>"+fmtDateShort(best.date)+"</span>":"—")+"</td><td>"+(est?trimNum(Math.round(weightForReps(est,r,state.settings.xrmFormula)))+" kg":"—")+"</td></tr>";}).join("")+"</table>";}
   return html+"</div>";}
 function recordsHistoryHTML(name){const events=prEvents(state.workouts,exTypeOf,bwAt,state.settings.xrmFormula)
     .filter(p=>p.exercise===name).reverse();
@@ -1249,7 +1313,7 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
    '<label class="fl">Muscles worked — 0 not used · 0.5 secondary · 1 primary</label>'+
    ["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Core","Legs","Glutes","Calves"].map(g=>{
      const m=d.muscles;let v=0;
-     if(Array.isArray(m))v=m.includes(g)?1:0;
+     if(Array.isArray(m))v=(normMuscles(d.name,m))[g]||0;
      else if(m&&typeof m==="object")v=m[g]||0;
      else if(MUSCLE_DEFAULTS[d.name])v=MUSCLE_DEFAULTS[d.name][g]||0;
      else if(d.bodyPart===g)v=1;
@@ -1258,7 +1322,7 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
        (v===x?'background:'+(x===1?'#a3e635':x===0.5?'#facc15':'#334155')+';color:#111':'background:rgba(255,255,255,.06);color:inherit')+'">'+x+'</button>').join("")+'</div>';}).join("")+
    '<label class="fl">Category / equipment</label>'+sel("ex-category",d.category,["Barbell","Dumbbell","Cable","Machine","Kettlebell","Bodyweight","Band","Other"])+
    '<label class="fl">Type</label><select id="ex-type">'+[["weighted","Weighted (kg × reps)"],["bodyweight","Bodyweight (+kg × reps)"],["timed","Timed (m:ss)"]].map(([v,l])=>'<option value="'+v+'"'+(d.type===v?" selected":"")+">"+l+"</option>").join("")+"</select>"+
-   '<label class="fl">Rest timer (seconds)</label><input id="ex-rest" inputmode="numeric" value="'+(d.rest||120)+'">'+
+   '<label class="fl">Rest timer (seconds)</label><input id="ex-rest" inputmode="numeric" value="'+esc(d.rest||120)+'">'+
    '<label class="fl">Assigned bar / dumbbell (for ? plates per side)</label><select id="ex-bar"><option value=""'+(!d.bar?" selected":"")+'>None</option>'+
      state.settings.bars.map(b=>'<option value="'+esc(b.name)+'"'+(d.bar===b.name?" selected":"")+">"+esc(b.name)+" ("+trimNum(b.weight)+" kg)</option>").join("")+"</select>"+
    '<div class="switchrow"><span>Dumbbell pair (weight = each dumbbell)</span><input type="checkbox" class="sw" id="ex-dbpair" '+(d.dbPair?"checked":"")+'></div>'+
@@ -1292,10 +1356,10 @@ function measureDetailHTML(key){const def=MEASURE_DEFS.find(d=>d[0]===key);const
 /* ---------- Profile / dashboard ---------- */
 function dashboardPoints(card){const sessions=exerciseSessions(card.exercise).reverse().filter(({w})=>withinChartMonths(w.date));const e=exByName(card.exercise);const type=e?e.type:"weighted";
   return sessions.map(({w,ex})=>{let y=0;
-    if(card.metric==="volume")y=ex.sets.reduce((a,s)=>a+setVolume(s,type,state.settings.bodyweight),0);
+    if(card.metric==="volume")y=ex.sets.reduce((a,s)=>a+setVolume(s,type,bwAt(w.date)),0);
     else if(card.metric==="maxweight")y=Math.max(0,...ex.sets.filter(s=>s.type!=="warmup").map(s=>s.weight||0));
     else if(card.metric==="reps")y=ex.sets.filter(s=>s.type!=="warmup").reduce((a,s)=>a+(s.reps||0),0);
-    else y=Math.max(0,...ex.sets.filter(s=>s.reps&&s.type!=="warmup").map(s=>est1RM(type==="bodyweight"?state.settings.bodyweight+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
+    else y=Math.max(0,...ex.sets.filter(s=>s.reps&&s.type!=="warmup").map(s=>est1RM(type==="bodyweight"?bwAt(w.date)+(s.weight||0):(s.weight||0),s.reps,state.settings.xrmFormula)));
     return {y:Math.round(y*10)/10,label:(isRu()?MONTHS_RU:MONTHS)[parseLocalDate(w.date).getMonth()].slice(0,3).toUpperCase()};});}
 const METRIC_LABEL={volume:"TOTAL VOLUME (KG)",oneRM:"BEST SET (EST. 1RM)",maxweight:"MAX WEIGHT (KG)",reps:"TOTAL REPS"};
 
@@ -1307,8 +1371,8 @@ function sessionLoad(w){let vol=0,sets=0;
       const wt=(e&&(e.type==="bodyweight"||e.type==="added"))?bw+(s.weight||0):(s.weight||0);
       vol+=wt*(s.reps||0)+(s.seconds||0)*bw*0.02;}}
   return vol/1000+sets*0.15;}
-function bodyLoad(){const byDay={};
-  for(const w of state.workouts){const d=w.date.slice(0,10);byDay[d]=(byDay[d]||0)+sessionLoad(w);}
+function bodyLoad(){const byDay={};const todayStr=toLocalISO(new Date()).slice(0,10);
+  for(const w of state.workouts){const d=w.date.slice(0,10);if(d>todayStr)continue;byDay[d]=(byDay[d]||0)+sessionLoad(w);}
   const days=Object.keys(byDay).sort();if(!days.length)return null;
   const start=new Date(days[0]+"T12:00:00"),today=new Date();today.setHours(12,0,0,0);
   let acute=null,chronic=null;const la=2/8,lc=2/29;const series=[];
@@ -1317,6 +1381,7 @@ function bodyLoad(){const byDay={};
     acute=acute===null?load:load*la+acute*(1-la);
     chronic=chronic===null?load:load*lc+chronic*(1-lc);
     series.push({date:key,load,acute,chronic,ratio:chronic>0.01?acute/chronic:1});}
+  if(!series.length)return null;
   const cur=series[series.length-1];
   const monthAgo=series[Math.max(0,series.length-29)];
   const capChange=monthAgo&&monthAgo.chronic>0.01?((cur.chronic/monthAgo.chronic)-1)*100:0;
@@ -1325,11 +1390,12 @@ function bodyLoad(){const byDay={};
   const label=["","Light — room to push","Building nicely","Sweet spot","High — watch recovery","Spike — deload risk"][grade];
   return {...cur,grade,label,capChange,series:series.slice(-56)};}
 const MUSCLE_DEFAULTS={"Bench Press (Barbell)":{"Chest":1,"Triceps":0.5,"Shoulders":0.5},"Overhead Press (Barbell)":{"Shoulders":1,"Triceps":0.5,"Chest":0.5,"Core":0.5},"Pull Up":{"Back":1,"Biceps":0.5,"Forearms":0.5,"Core":0.5},"Bent Over Row (Barbell)":{"Back":1,"Biceps":0.5,"Forearms":0.5,"Core":0.5},"Ab Wheel":{"Core":1,"Shoulders":0.5,"Back":0.5},"Hollow Body Time":{"Core":1},"Incline Bench Press (Dumbbell)":{"Chest":1,"Shoulders":0.5,"Triceps":0.5},"Bicep Curl (Barbell)":{"Biceps":1,"Forearms":0.5},"Triceps Extension (Dumbbell)":{"Triceps":1},"Hip Thrust (Barbell)":{"Glutes":1,"Legs":0.5,"Core":0.5},"Standing Calf Raise (Barbell)":{"Calves":1},"Reverse Fly (Dumbbell)":{"Shoulders":1,"Back":0.5},"Romanian Deadlift (Barbell)":{"Legs":1,"Glutes":1,"Back":0.5,"Forearms":0.5},"Chin Up":{"Back":1,"Biceps":1,"Forearms":0.5},"Dead hang":{"Forearms":1,"Back":0.5,"Shoulders":0.5},"Squat (Barbell)":{"Legs":1,"Glutes":0.5,"Core":0.5,"Back":0.5},"Pull Up (Band)":{"Back":1,"Biceps":0.5,"Forearms":0.5},"Bent Over One Arm Row (Dumbbell)":{"Back":1,"Biceps":0.5,"Forearms":0.5},"Scapular Pull Up":{"Back":1,"Shoulders":0.5,"Forearms":0.5},"Side Plank":{"Core":1,"Shoulders":0.5,"Glutes":0.5},"Pallof Press Time":{"Core":1,"Shoulders":0.5},"Crunch":{"Core":1},"Tuck Dragon Flag":{"Core":1,"Back":0.5,"Shoulders":0.5},"Bulgarian Split Squat":{"Legs":1,"Glutes":1,"Core":0.5,"Calves":0.5},"Incline Bench Press (Barbell)":{"Chest":1,"Shoulders":0.5,"Triceps":0.5},"Incline Chest Fly (Dumbbell)":{"Chest":1,"Shoulders":0.5,"Biceps":0.5},"Bicep Curl (Dumbbell)":{"Biceps":1,"Forearms":0.5},"Hollow Body Abs":{"Core":1},"Reverse Crunch":{"Core":1},"Straight Leg Reverse Crunch!":{"Core":1},"Lat Pulldown - Wide Grip (Cable)":{"Back":1,"Biceps":0.5,"Forearms":0.5},"Lunge (Dumbbell)":{"Legs":1,"Glutes":1,"Core":0.5,"Calves":0.5},"Push Up":{"Chest":1,"Triceps":0.5,"Shoulders":0.5,"Core":0.5},"Goblet Squat (Kettlebell)":{"Legs":1,"Glutes":0.5,"Core":0.5},"Triceps Pushdown (Cable - Straight Bar)":{"Triceps":1},"Face Pull (Cable)":{"Shoulders":1,"Back":0.5,"Biceps":0.5},"Pallof Press":{"Core":1,"Shoulders":0.5},"Pull Up Negatives":{"Back":1,"Biceps":0.5,"Forearms":0.5},"Sit Up":{"Core":1,"Legs":0.5},"L SITS SITTED TIME":{"Core":1,"Legs":0.5,"Triceps":0.5},"Pike Hold":{"Core":1,"Shoulders":0.5},"Front Lever Basic":{"Back":1,"Core":1,"Shoulders":0.5},"Cable Crunch":{"Core":1},"Deadlift (Barbell)":{"Back":1,"Legs":1,"Glutes":1,"Forearms":0.5,"Core":0.5}};
+function normMuscles(name,m){if(Array.isArray(m)){const d=MUSCLE_DEFAULTS[name]||{};const o={};m.forEach(g=>o[g]=d[g]||1);return o;}return m;}
 function muscleSummary(days){const since=Date.now()-(days||7)*864e5;const map={};
-  for(const w of state.workouts){if(new Date(w.date).getTime()<since)continue;
+  for(const w of state.workouts){const wt=new Date(w.date).getTime();if(wt<since||wt>Date.now())continue;
     for(const ex of w.exercises){const e=exByName(ex.name);
       let parts;
-      if(e&&Array.isArray(e.muscles))parts=e.muscles.map(g=>[g,1]);
+      if(e&&Array.isArray(e.muscles))parts=Object.entries(normMuscles(e.name,e.muscles));
       else if(e&&e.muscles&&typeof e.muscles==="object")parts=Object.entries(e.muscles);
       else if(e&&MUSCLE_DEFAULTS[e.name])parts=Object.entries(MUSCLE_DEFAULTS[e.name]);
       else parts=[[e?e.bodyPart:"Other",1]];
@@ -1354,7 +1420,7 @@ function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
     if(!ms.find(x=>x[0]===bp))ms.push([bp,{sets:0,vol:0}]);});
   ms.sort((a,b)=>b[1].sets-a[1].sets||a[0].localeCompare(b[0]));
   if(ms.length){const max=Math.max(1,ms[0][1].sets);
-    const base={};ms35.forEach(([bp,v])=>base[bp]=Math.max(1,(v.sets-(ms.find(x=>x[0]===bp)||[0,{sets:0}])[1].sets)/4));const ratio=(bp,sets)=>sets/(base[bp]||sets||1);const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
+    const base={};ms35.forEach(([bp,v])=>base[bp]=Math.max(0.25,(v.sets-(ms.find(x=>x[0]===bp)||[0,{sets:0}])[1].sets)/4));const ratio=(bp,sets)=>sets/(base[bp]||sets||1);const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
     html+='<div class="card"><b style="font-size:18px">Muscle groups · last 7 days</b>'+
      '<div class="muted small">Bar = sets vs your busiest group · colour vs your 4-week average: green low, lime normal, yellow +10%, orange +30%, red +60% spike</div>'+(state.settings.muscleView!=="bars"?bodyMapHTML(ms,base):"")+
      (state.settings.muscleView==="body"?"":ms.map(([bp,v])=>'<div style="margin-top:10px"><div class="row spread"><span>'+esc(bp)+'</span>'+
@@ -1394,16 +1460,19 @@ function bodyMapHTML(ms,base){
     return r<0.7?"#22c55e":r<=1.1?"#a3e635":r<=1.3?"#facc15":r<=1.6?"#fb923c":"#f87171";};
   const female=state.settings.bodyModel==="female", pulse=state.settings.glowPulse!==false;
   const fig=key=>{const t=BODY_T[key],cx=key.endsWith("Back")?1086:362;
-    return '<g transform="translate('+t.x+','+t.y+') scale('+t.sx+','+t.sy+')">'+
-    BODY_PATHS[key].map(([slug,paths])=>{const g=SLUG_GROUP[slug];if(!g)return"";const c=col(g);if(!c)return"";
+    const byCol={};
+    for(const [slug,paths] of BODY_PATHS[key]){const g=SLUG_GROUP[slug];if(!g)continue;const c=col(g);if(!c)continue;
       const leg=["Legs","Glutes","Calves"].includes(g),arm=["Biceps","Triceps","Forearms"].includes(g);
-      return paths.map(([side,d])=>{let tr="";
+      for(const [side,d] of paths){let tr="";
         if(leg&&(t.legSpread||t.legW))tr=' transform="translate('+((side==="left"?-(t.legSpread||0):side==="right"?(t.legSpread||0):0))+',0)'+(t.legW&&t.legW!==1?' translate('+cx+',0) scale('+t.legW+',1) translate('+(-cx)+',0)':"")+'"';
         else if(arm&&t.armSpread)tr=' transform="translate('+((side==="left"?-t.armSpread:side==="right"?t.armSpread:0))+',0)"';
-        return '<path'+tr+' d="'+d+'" fill="'+c+'" fill-opacity=".45" style="mix-blend-mode:screen;filter:blur(5px)"><title>'+g+'</title></path>'+(pulse?'<path class="glowzone"'+tr+' d="'+d+'" fill="'+c+'" fill-opacity=".35" style="mix-blend-mode:screen"><title>'+g+'</title></path>':'<path'+tr+' d="'+d+'" fill="'+c+'" fill-opacity=".35" style="mix-blend-mode:screen"><title>'+g+'</title></path>');}).join("");}).join("")+'</g>';};
+        (byCol[c]=byCol[c]||[]).push('<path aria-hidden="true"'+tr+' d="'+d+'"/>');}}
+    return '<g transform="translate('+t.x+','+t.y+') scale('+t.sx+','+t.sy+')">'+
+      Object.entries(byCol).map(([c,ps])=>'<g fill="'+c+'" fill-opacity=".45" style="mix-blend-mode:screen;filter:blur(5px)">'+ps.join("")+'</g>'+
+        '<g fill="'+c+'" fill-opacity=".35" style="mix-blend-mode:screen"'+(pulse?' class="glowzone"':"")+'>'+ps.join("")+'</g>').join("")+'</g>';};
   const pre=female?"female":"male";
   return '<div style="max-width:340px;margin:10px auto 0;border-radius:14px;overflow:hidden;background:#070714">'+
-   '<svg viewBox="0 0 720 900" style="width:100%;display:block"><image href="'+(female?BODYMAP_FEMALE:BODYMAP_MALE)+'" width="720" height="900"/>'+
+   '<svg viewBox="0 0 720 900" role="img" aria-label="Muscle load body map" style="width:100%;display:block"><image href="'+(female?BODYMAP_FEMALE:BODYMAP_MALE)+'" width="720" height="900"/>'+
    fig(pre+"Front")+fig(pre+"Back")+'</svg>'+
    '<div style="display:flex;justify-content:space-around;padding:4px 0 8px"><span class="muted small">Front view</span><span class="muted small">Back view</span></div></div>';
 }
@@ -1444,6 +1513,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
  "v0.23.59":["Same 10 muscle groups in bars, picture and edit"],
@@ -1553,15 +1623,17 @@ const WHATS_NEW={
  "v0.17.0":["Profile guard: existing backup needs its PIN"],
 };
 
+let __rateLimitTimer=null,__rateLimitLeft=0;
 function showRateLimit(seconds){
-  let left=seconds||900;
+  __rateLimitLeft=seconds||900;
+  if(__rateLimitTimer)clearInterval(__rateLimitTimer);
   const tick=()=>{
     const b=$("#banner");if(!b)return;
-    if(left<=0){b.innerHTML="";return;}
-    const m=Math.floor(left/60),s2=left%60;
+    if(__rateLimitLeft<=0){clearInterval(__rateLimitTimer);__rateLimitTimer=null;b.innerHTML="";renderBanner();return;}
+    const m=Math.floor(__rateLimitLeft/60),s2=__rateLimitLeft%60;
     b.innerHTML='<div class="banner" style="background:#8b1a1a;color:#fff">GitHub rate limit reached — updates paused. Wait up to '+m+":"+String(s2).padStart(2,"0")+'</div>';
-    left--;setTimeout(tick,1000);
-  };tick();
+    __rateLimitLeft--;
+  };tick();__rateLimitTimer=setInterval(tick,1000);
 }
 async function probeRateLimit(){
   try{
@@ -1614,10 +1686,10 @@ function ensureProfiles(){migrateProfilePins();let p=getProfiles();
 const __unlockedProfiles=new Set();
 function switchProfile(id){const p=ensureProfiles().find(x=>x.id===id);if(!p)return;
   if(profilePinHashOf(p)&&!__unlockedProfiles.has(id)){const entered=prompt("PIN for "+p.name);if(!verifyProfilePin(p,entered)){toast("Wrong PIN");return;}__unlockedProfiles.add(id);}
-  save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
+  Promise.resolve(save()).then(()=>{try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   state=null;loadState(()=>{ensureProfiles();view={tab:"profile",screen:null,params:{}};render();
-    toast("Switched to "+p.name);setTimeout(maybeWeightPrompt,600);});}
+    toast("Switched to "+p.name);musclesSync(false);ghRetryPending();setTimeout(maybeWeightPrompt,600);});});}
 
 function profilePinHashOf(p){return p?(p.pinHash||""):"";}
 function verifyProfilePin(p,entered){
@@ -1632,9 +1704,9 @@ function migrateProfilePins(){const p=getProfiles();if(!p)return;let changed=fal
   if(changed)setProfiles(p);}
 
 function pinHash(pin){let h=0;const s="gym:"+pin;for(let i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0;}return "h"+(h>>>0).toString(36);}
-async function fetchBackupFor(name){const c=ghCfg();if(!c.token)return null;
+async function fetchBackupFor(name){const c=ghCfg();if(!c.token)throw new Error("no-token");
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups";
-  const path="backups/"+iconSlug(name)+".json";
+  const path="backups/"+backupSlug(name)+".json";
   const r=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path,
     {headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github.raw+json"}});
   if(r.status===404)return null;
@@ -1645,20 +1717,23 @@ async function addProfile(){const name=prompt("Profile name (e.g. wife's name)")
   const p=ensureProfiles();
   if(p.some(x=>x.name.toLowerCase()===clean.toLowerCase())){toast("Profile already exists on this phone — use Log in");return;}
   let existing=null;
-  try{existing=await fetchBackupFor(clean);}catch(e){toast("Could not check backups: "+e.message);return;}
+  try{existing=await fetchBackupFor(clean);}catch(e){
+    if(e.message==="no-token"){if(!confirm("No GitHub token set, so existing cloud backups cannot be checked. Creating '"+clean+"' now could later overwrite a cloud backup with that name. Create anyway?"))return;}
+    else{toast("Could not check backups: "+e.message);return;}}
   let pin="",restored=null;
   if(existing){
     const entered=prompt("A backup for "+clean+" already exists. Enter its PIN to restore it (cancel = do not create)");
     if(entered===null){toast("Profile not created");return;}
     const want=existing.settings&&existing.settings.profilePinHash;
-    if(want&&pinHash(entered.trim())!==want){toast("Wrong PIN — profile not created");return;}
+    if(!want){toast("That backup has no PIN protection on record — profile not created for safety. Restore it from its original phone first.");return;}
+    if(pinHash(entered.trim())!==want){toast("Wrong PIN — profile not created");return;}
     pin=entered.trim();restored=existing;
   }else{
     pin=prompt("Set a PIN for "+clean+" (leave empty for no PIN)");
     if(pin===null)return;pin=pin.trim();
   }
   const id="p"+Date.now();
-  p.push({id,name:clean,pin});setProfiles(p);
+  p.push({id,name:clean,pinHash:pin?pinHash(pin):""});setProfiles(p);
   save();try{clearTimeout(ghTimer);}catch(e){}currentProfileId=id;
   try{localStorage.setItem("gymCurrentProfile",id);}catch(e){}
   if(restored){state=restored;migrateState();}
@@ -1672,6 +1747,7 @@ async function addProfile(){const name=prompt("Profile name (e.g. wife's name)")
   view={tab:"profile",screen:null,params:{}};render();
   toast(restored?"Profile restored from backup: "+clean:"Profile created: "+clean+" — fresh history, exercises + templates kept");}
 function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id);if(!x)return;
+  if(id!==currentProfileId){toast("Log in as "+x.name+" first to change that PIN (so the cloud backup updates too)");return;}
   if(profilePinHashOf(x)){const old=prompt("Enter current PIN for "+x.name);
     if(old===null)return;if(!verifyProfilePin(x,old)){toast("Wrong PIN");return;}}
   const pin=prompt("New PIN for "+x.name+" (empty removes PIN)");
@@ -1683,8 +1759,8 @@ function setProfilePin(id){const p=ensureProfiles();const x=p.find(y=>y.id===id)
 function profilesHTML(){const p=ensureProfiles();
   return "<h3 class='sec'>Profiles / login</h3>"+
    p.map(x=>'<div class="kv"><span>'+(x.id===currentProfileId?"● ":"○ ")+esc(x.name)+((x.pinHash||x.pin)?" 🔒":"")+'</span>'+
-     (x.id===currentProfileId?'<b>active</b>':'<button class="btn secondary" style="width:auto;padding:8px 16px" data-action="switch-profile" data-id="'+x.id+'">Log in</button>')+
-     '<button class="btn secondary" style="width:auto;padding:8px 16px;margin-left:8px" data-action="set-pin" data-id="'+x.id+'">'+((x.pinHash||x.pin)?"Change PIN":"Set PIN")+'</button>'+'</div>').join("")+
+     (x.id===currentProfileId?'<b>active</b>':'<button class="btn secondary" style="width:auto;padding:8px 16px" data-action="switch-profile" data-id="'+esc(x.id)+'">Log in</button>')+
+     '<button class="btn secondary" style="width:auto;padding:8px 16px;margin-left:8px" data-action="set-pin" data-id="'+esc(x.id)+'">'+((x.pinHash||x.pin)?"Change PIN":"Set PIN")+'</button>'+'</div>').join("")+
    '<button class="btn secondary" data-action="add-profile" style="margin-top:10px">+ Add profile</button>'+
    '<p class="muted small">Each profile has separate workouts, templates, measurements and settings on this phone. Share the app link with your wife and she creates her profile on her phone — or add her here. PIN is a simple lock, not encryption.</p>';}
 
@@ -1693,8 +1769,13 @@ function profilesHTML(){const p=ensureProfiles();
    File: backups/<profile>.json in owner's repo. Token stays on phone. */
 function ghCfg(){try{return JSON.parse(localStorage.getItem("gymGhBackup")||"{}");}catch(e){return {};}}
 function ghSetCfg(c){try{localStorage.setItem("gymGhBackup",JSON.stringify(c));}catch(e){}}
+function backupSlug(name){const raw=String(name||"profile");const slug=iconSlug(raw);
+  const simple=/^[A-Za-z0-9]+( [A-Za-z0-9]+)*$/.test(raw.trim());
+  if(simple&&slug)return slug;
+  let h=0;for(let i=0;i<raw.length;i++)h=((h<<5)-h+raw.charCodeAt(i))|0;
+  return (slug||"profile")+"-"+(h>>>0).toString(36);}
 function ghPath(){const p=ensureProfiles().find(x=>x.id===currentProfileId);
-  return "backups/"+iconSlug((p&&p.name)||"profile")+".json";}
+  return "backups/"+backupSlug((p&&p.name)||"profile")+".json";}
 function b64utf8(str){return btoa(unescape(encodeURIComponent(str)));}
 function utf8b64(b64){return decodeURIComponent(escape(atob(b64.replace(/\n/g,""))));}
 let ghTimer=null,ghBusy=false;
@@ -1741,20 +1822,23 @@ function ghBackupAfterWorkout(){
     return;
   }
   if(!c.auto)return;
-  try{localStorage.setItem("gymBackupPending","1");}catch(e){}
+  const profId=currentProfileId;
+  try{localStorage.setItem("gymBackupPending:"+profId,"1");}catch(e){}
   ghBackup(false).then(()=>{
     const c2=ghCfg();
-    if(c2.status&&c2.status.indexOf("Backed up")===0){try{localStorage.removeItem("gymBackupPending");}catch(e){}}
+    if(c2.status&&c2.status.indexOf("Backed up")===0){try{localStorage.removeItem("gymBackupPending:"+profId);}catch(e){}}
   }).catch(()=>{});
 }
 function ghRetryPending(){
-  try{if(localStorage.getItem("gymBackupPending"))ghBackupAfterWorkout();}catch(e){}
+  try{if(localStorage.getItem("gymBackupPending:"+currentProfileId))ghBackupAfterWorkout();}catch(e){}
 }
 window.addEventListener("online",ghRetryPending);
 
 
 /* Shared muscles map: backups/muscles.json in the backup repo, synced between profiles/phones */
-async function musclesSync(push){
+let __musclesQueue=Promise.resolve();
+function musclesSync(push){__musclesQueue=__musclesQueue.then(()=>musclesSyncInner(push)).catch(()=>{});return __musclesQueue;}
+async function musclesSyncInner(push,retried){
   const c=ghCfg();if(!c.token||c.mode==="local")return;
   const prof=ensureProfiles().find(x=>x.id===currentProfileId);
   if(push&&(!prof||prof.name.toLowerCase()!=="demon"))return; /* only Demon writes the shared file */
@@ -1768,7 +1852,8 @@ async function musclesSync(push){
     else if(g.status!==404)return;
     let changed=false;
     for(const e of state.exercises){
-      const r=remote[e.name];
+      if(Array.isArray(e.muscles))e.muscles=normMuscles(e.name,e.muscles);
+      const r=remote[e.name];if(r&&Array.isArray(r.muscles))r.muscles=normMuscles(e.name,r.muscles);
       if(r&&r.muscles&&JSON.stringify(r.muscles)!==JSON.stringify(e.muscles||[])){
         if(!push||e.muscles==null){e.muscles=r.muscles;changed=true;}
       }
@@ -1781,13 +1866,18 @@ async function musclesSync(push){
       const body={message:"Muscles map sync [skip netlify]",content:b64utf8(JSON.stringify(remote))};
       if(sha)body.sha=sha;
       const r=await ghFetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
-      if(r.ok)toast("Muscles synced ✓");else toast("Muscles sync failed: GitHub "+r.status);
+      if(r.ok)toast("Muscles synced ✓");
+      else if((r.status===409||r.status===422)&&!retried)return musclesSyncInner(push,true);
+      else toast("Muscles sync failed: GitHub "+r.status);
     }
   }catch(e){if(push)toast("Muscles sync failed: "+(e&&e.message||e));}
 }
 async function ghBackup(auto){if(window.__recoveryRaw){if(!auto)toast("Recovery active — restore first, backup blocked");return;}const c=ghCfg();const snapProfile=currentProfileId;const snapJson=JSON.stringify(state);
   if(!c.token){c.status="Backup failed: no token";c.statusAt=new Date().toISOString();ghSetCfg(c);if(!auto){toast("Paste a GitHub token first");if(view.screen==="settings")render();}return;}
-  if(ghBusy){if(!auto)toast("Backup already running — wait for it to finish");return;}
+  if(ghBusy){await new Promise(r=>{const iv=setInterval(()=>{if(!ghBusy){clearInterval(iv);r();}},500);
+    setTimeout(()=>{clearInterval(iv);r();},35000);});
+    if(ghBusy){if(!auto)toast("Backup already running — will retry");return;}
+    if(currentProfileId!==snapProfile)return ghBackup(auto);}
   ghBusy=true;
   const owner=c.owner||"demonid3e",repo=c.repo||"gym-app-backups",path=ghPath();
   const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path;
@@ -1823,8 +1913,8 @@ async function ghRestore(){const c=ghCfg();
     const data=JSON.parse(await r.text());
     if(!data||!Array.isArray(data.workouts)||!Array.isArray(data.exercises))throw new Error("Backup file is not valid app data");
     data.templates=Array.isArray(data.templates)?data.templates:[];
-    data.measurements=Array.isArray(data.measurements)?data.measurements:[];
-    data.settings=data.settings||{};
+    data.measurements=(data.measurements&&typeof data.measurements==="object"&&!Array.isArray(data.measurements))?data.measurements:{};
+    data.settings=(data.settings&&typeof data.settings==="object"&&!Array.isArray(data.settings))?data.settings:{};
     state=data;migrateState();window.__recoveryRaw=null;saveError="";save();
     view={tab:"profile",screen:null,params:{}};render();toast("Restored from GitHub");
   }catch(e){toast("Restore failed: "+(e&&e.message||e));}}
@@ -1911,7 +2001,7 @@ function settingsHTML(){const s=state.settings;
   const sel=(key,label,opts)=>'<div class="switchrow"><span>'+label+'</span><select data-setting="'+key+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(String(s[key])===String(v)?" selected":"")+">"+l+"</option>").join("")+"</select></div>";
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>Settings</h1></div><div class="wrap">'+
   "<h3>Profile</h3><label class='fl'>Name</label><input id='set-name' value='"+esc(s.name)+"'>"+
-  '<label class="fl">Bodyweight (kg) — used for bodyweight volume</label><input id="set-bodyweight" inputmode="decimal" value="'+s.bodyweight+'">'+
+  '<label class="fl">Bodyweight (kg) — used for bodyweight volume</label><input id="set-bodyweight" inputmode="decimal" value="'+esc(s.bodyweight)+'">'+
   "<h3 class='sec'>Appearance</h3>"+sel("theme","Theme",[["dark","Dark"],["light","Light"],["auto","Auto"]])+
   sel("accent","Accent colour",[["blue","Blue"],["green","Green (Abs Timer)"],["purple","Purple"],["orange","Orange"],["red","Red"]])+
   "<h3 class='sec'>Statistics</h3>"+sel("chartMonths","Graph shows",[["1","Last 1 month"],["3","Last 3 months"],["6","Last 6 months"],["12","Last 12 months"],["24","Last 24 months"],["0","All time"]])+
@@ -1920,13 +2010,13 @@ function settingsHTML(){const s=state.settings;
   sel("previousSource","Previous set",[["any","Any workout"],["template","Same template"]])+
   sel("incomplete","Handle incomplete sets",[["ask","Ask every time"],["discard","Discard"],["keep","Keep"]])+
   sw("updateTemplatePrompt","Show Update Template","Shows Update Template prompt when changes are made to a workout")+
-  "<h3 class='sec'>Available bars</h3>"+s.bars.map((b,i)=>'<div class="row" style="margin-bottom:8px"><input data-bar-name="'+i+'" value="'+esc(b.name)+'" style="flex:2"><input data-bar-weight="'+i+'" inputmode="decimal" value="'+b.weight+'" style="flex:1"><span class="muted">kg</span><button class="iconbtn" data-action="delete-bar" data-i="'+i+'">✕</button></div>').join("")+
+  "<h3 class='sec'>Available bars</h3>"+s.bars.map((b,i)=>'<div class="row" style="margin-bottom:8px"><input data-bar-name="'+i+'" value="'+esc(b.name)+'" style="flex:2"><input data-bar-weight="'+i+'" inputmode="decimal" value="'+esc(b.weight)+'" style="flex:1"><span class="muted">kg</span><button class="iconbtn" data-action="delete-bar" data-i="'+i+'">✕</button></div>').join("")+
   '<button class="btn secondary" data-action="add-bar">+ Add bar</button>'+
-  "<h3 class='sec'>Available plates</h3>"+s.plates.map((p,i)=>'<div class="row" style="margin-bottom:8px"><input data-plate-weight="'+i+'" inputmode="decimal" value="'+p.weight+'" style="flex:1"><span class="muted">kg ×</span><input data-plate-count="'+i+'" inputmode="numeric" value="'+p.count+'" style="flex:1"><button class="iconbtn" data-action="delete-plate" data-i="'+i+'">✕</button></div>').join("")+
+  "<h3 class='sec'>Available plates</h3>"+s.plates.map((p,i)=>'<div class="row" style="margin-bottom:8px"><input data-plate-weight="'+i+'" inputmode="decimal" value="'+esc(p.weight)+'" style="flex:1"><span class="muted">kg ×</span><input data-plate-count="'+i+'" inputmode="numeric" value="'+esc(p.count)+'" style="flex:1"><button class="iconbtn" data-action="delete-plate" data-i="'+i+'">✕</button></div>').join("")+
   '<button class="btn secondary" data-action="add-plate">+ Add plate</button>'+
   "<h3 class='sec'>Rest timer</h3>"+sw("restSimple","Simple Timers","On: per-exercise rest. Off: default for all")+
-  '<label class="fl">Default rest (seconds)</label><input id="set-restdefault" inputmode="numeric" value="'+s.restDefault+'">'+
-  '<label class="fl">Timer increment (seconds)</label><input id="set-restincrement" inputmode="numeric" value="'+s.restIncrement+'">'+
+  '<label class="fl">Default rest (seconds)</label><input id="set-restdefault" inputmode="numeric" value="'+esc(s.restDefault)+'">'+
+  '<label class="fl">Timer increment (seconds)</label><input id="set-restincrement" inputmode="numeric" value="'+esc(s.restIncrement)+'">'+
   sw("restVibrate","Vibrate on completion")+sw("restAutoFullscreen","Auto full screen")+sw("restAutoStart","Auto start timer")+sw("restSound","Sound")+
   '<button class="btn secondary" data-action="update-all-rest" style="margin-top:12px">Update Rest Timers for all templates</button>'+
   "<h3 class='sec'>Units &amp; Localization</h3>"+sel("language","Language / Язык",[["en","English"],["ru","Русский"]])+sel("weightUnit","Weight unit",[["kg","kg"],["lb","lb"]])+
@@ -2029,14 +2119,19 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "modal-back":if(ev.target===el)closeModal();break;
     case "check-update":{toast("Checking for updates…");
       fetch("index.html?check="+Date.now(),{cache:"no-store"}).then(r=>{
-        if(r.status===429||r.status===403){showRateLimit(900);toast("Rate limited — see banner");return null;}
+        if(r.status===429||r.status===403){showRateLimit(+r.headers.get("retry-after")||900);toast("Rate limited — see banner");return null;}
         return r.text();
       }).then(t=>{
         if(!t)return;
         const m=t.match(/APP_VERSION="(v[\d.]+)"/);
         if(m&&m[1]!==APP_VERSION){toast("New version "+m[1]+" found — reopening");
-          if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(reg=>reg.update()).catch(()=>{});
-          setTimeout(()=>location.reload(),800);}
+          const go=()=>location.reload();
+          if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")
+            .then(reg=>reg.update()).then(()=>new Promise(r=>{
+              const to=setTimeout(r,4000);
+              navigator.serviceWorker.addEventListener("controllerchange",()=>{clearTimeout(to);r();},{once:true});}))
+            .then(go).catch(go);}
+          else setTimeout(go,800);}
         else toast("Up to date ("+APP_VERSION+")");
       }).catch(()=>toast("Update check failed — try later"));
       break;}
@@ -2050,10 +2145,10 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "new-template":templateDraft=null;view={tab:"workout",screen:"template-edit",params:{}};render();break;
     case "template-menu":{const t=state.templates.find(x=>x.id===id);ev.stopPropagation();
       openModal("<h3>"+esc(t.name)+"</h3>"+
-       '<button class="menuitem" data-action="start-template" data-id="'+id+'">Start workout</button>'+
-       '<button class="menuitem" data-action="edit-template" data-id="'+id+'">Edit template</button>'+
-       '<button class="menuitem" data-action="duplicate-template" data-id="'+id+'">Duplicate</button>'+
-       '<button class="menuitem" data-action="delete-template" data-id="'+id+'">Delete template</button>');break;}
+       '<button class="menuitem" data-action="start-template" data-id="'+esc(id)+'">Start workout</button>'+
+       '<button class="menuitem" data-action="edit-template" data-id="'+esc(id)+'">Edit template</button>'+
+       '<button class="menuitem" data-action="duplicate-template" data-id="'+esc(id)+'">Duplicate</button>'+
+       '<button class="menuitem" data-action="delete-template" data-id="'+esc(id)+'">Delete template</button>');break;}
     case "edit-template":templateDraft=null;closeModal();view={tab:"workout",screen:"template-edit",params:{id}};render();break;
     case "edit-template-add":templateDraft=null;closeModal();view={tab:"workout",screen:"template-edit",params:{id}};render();openPicker("template");break;
     case "duplicate-template":{const t=state.templates.find(x=>x.id===id);
@@ -2113,7 +2208,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       openModal("<h3>Set "+(si+1)+"</h3>"+
        [["normal","Normal"],["warmup","Warmup (W)"],["failure","Failure (F)"],["drop","Drop set (D)"]].map(([v,l])=>
         '<button class="menuitem" data-action="set-type" data-ei="'+ei+'" data-si="'+si+'" data-type="'+v+'">'+(s.type===v?"✓ ":"")+l+"</button>").join("")+
-       '<label class="fl">RPE (optional)</label><input id="set-rpe" inputmode="decimal" value="'+(s.rpe==null?"":s.rpe)+'" placeholder="e.g. 8.5">'+
+       '<label class="fl">RPE (optional)</label><input id="set-rpe" inputmode="decimal" value="'+esc(s.rpe==null?"":s.rpe)+'" placeholder="e.g. 8.5">'+
        '<button class="btn" data-action="save-set-rpe" data-ei="'+ei+'" data-si="'+si+'" style="margin-top:10px">Save RPE</button>'+
        '<button class="btn danger" data-action="delete-set" data-ei="'+ei+'" data-si="'+si+'" style="margin-top:10px">Delete set</button>');break;}
     case "set-type":state.live.exercises[ei].sets[si].type=el.dataset.type;save();closeModal();render();break;
@@ -2133,7 +2228,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       if(barIdx<0)barIdx=state.settings.bars.findIndex(b=>/long/i.test(b.name));
       plateState={target:target,barIdx:Math.max(0,barIdx),pair:!!(e&&e.dbPair),exerciseName:e?e.name:"",exerciseId:e?e.id:null};
       openModal(plateCalcHTML());break;}
-    case "plate-recalc":plateState.barIdx=+$("#plate-bar").value;plateState.target=num($("#plate-target").value)||0;
+    case "plate-recalc":plateState.barIdx=+$("#plate-bar").value;plateState.target=parseWeightInput($("#plate-target").value)||0;
       plateState.pair=$("#plate-pair").checked;
       if(plateState.exerciseId){const e=exById(plateState.exerciseId);
         if(e){e.bar=state.settings.bars[plateState.barIdx].name;e.dbPair=plateState.pair;save();}}
@@ -2141,7 +2236,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "abs-open":{const ex=state.live.exercises[ei];
       let dur=ex.sets[si].seconds!=null?ex.sets[si].seconds:greyValue(ex,si,"seconds");
       if(dur==null){const pv=previousSets(ex.name,state.live.templateId)[si];dur=pv&&pv.seconds?pv.seconds:60;}
-      absT={ei:ei,si:si,preset:dur};absPrimeParentAudio();absRender();break;}
+      absT={ei:ei,si:si,preset:dur,exName:ex.name,exerciseId:ex.exerciseId};absPrimeParentAudio();absRender();break;}
     case "abs-close":absClose();break;
     case "rest-manual":startRest(state.settings.restDefault);break;
     case "rest-skip":stopRest();break;
@@ -2158,11 +2253,12 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "finish-discard":closeModal();finishWorkout("discard");break;
     case "finish-keep":closeModal();finishWorkout("keep");break;
     case "update-template-from-live":{const t=state.templates.find(x=>x.id===id);
-      if(t&&pendingTemplateUpdate){t.exercises=pendingTemplateUpdate.exercises.map(ex=>({exerciseId:ex.exerciseId,sets:ex.sets.length}));save();toast("Template updated");}
+      if(t&&pendingTemplateUpdate){t.exercises=pendingTemplateUpdate.exercises.map(ex=>({exerciseId:ex.exerciseId,sets:Math.max(1,ex.sets.filter(s=>s.done).length),group:ex.group||"",rest:ex.rest}));save();toast("Template updated");}
       closeModal();break;}
     case "cancel-workout":confirmHandler=()=>{state.live=null;stopRest();save();updateWakeLock();view={tab:"workout",screen:null,params:{}};render();};
       confirmModal("Cancel this workout? Nothing will be saved.","Cancel workout","");break;
     case "open-workout":view={tab:"history",screen:"workout-detail",params:{id}};render();break;
+    case "history-more":historyLimit+=60;render();break;
     case "toggle-calendar":historyCal=!historyCal;render();break;
     case "cal-prev":calMonth.m--;if(calMonth.m<0){calMonth.m=11;calMonth.y--;}render();break;
     case "cal-next":calMonth.m++;if(calMonth.m>11){calMonth.m=0;calMonth.y++;}render();break;
@@ -2183,10 +2279,10 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
         view={tab:"history",screen:null,params:{}};render();};
       confirmModal("Are you sure? Delete \""+(w?w.name:"workout")+"\" from history? This cannot be undone.","Yes, delete","");break;}
     case "workout-menu":openModal("<h3>Workout</h3>"+
-      '<button class="menuitem" data-action="share-workout" data-id="'+id+'">Share</button>'+
-      '<button class="menuitem" data-action="edit-workout" data-id="'+id+'">Edit</button>'+
-      '<button class="menuitem" data-action="repeat-workout" data-id="'+id+'">Repeat workout</button>'+
-      '<button class="menuitem" data-action="delete-workout" data-id="'+id+'">Delete</button>');break;
+      '<button class="menuitem" data-action="share-workout" data-id="'+esc(id)+'">Share</button>'+
+      '<button class="menuitem" data-action="edit-workout" data-id="'+esc(id)+'">Edit</button>'+
+      '<button class="menuitem" data-action="repeat-workout" data-id="'+esc(id)+'">Repeat workout</button>'+
+      '<button class="menuitem" data-action="delete-workout" data-id="'+esc(id)+'">Delete</button>');break;
     case "open-exercise":view={tab:"exercises",screen:"exercise",params:{name:el.dataset.name,tab:"about",fromLive:view.screen==="live",from:el.dataset.from||null}};render();break;
     case "exercise-tab":view.params={name:el.dataset.name,tab:el.dataset.tab,fromLive:view.params.fromLive};render();break;
     case "records-history":view={tab:"exercises",screen:"records-history",params:{name:el.dataset.name}};render();break;
@@ -2316,9 +2412,9 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
 
   if(el.dataset&&el.dataset.setEi!=null&&state.live){const ex=state.live.exercises[+el.dataset.setEi];
     const si=+el.dataset.setSi,s=ex.sets[si],field=el.dataset.field;
-    if(field==="weight")s.weight=parseWeightInput(el.value);
-    else if(field==="reps")s.reps=num(el.value);
-    else if(field==="seconds")s.seconds=parseClock(el.value);
+    if(field==="weight"){s.weight=parseWeightInput(el.value);if(s.weight!=null&&s.weight<0)s.weight=null;}
+    else if(field==="reps"){s.reps=num(el.value);if(s.reps!=null&&s.reps<0)s.reps=null;}
+    else if(field==="seconds"){s.seconds=parseClock(el.value);if(s.seconds!=null&&s.seconds<0)s.seconds=null;}
     s.touched=s.touched||{};s.touched[field]=true;
     if(si===0)propagateField(ex,field);
     save();render();return;}
@@ -2363,7 +2459,11 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
   if(el.id==="file-json"&&el.files&&el.files[0]){const r=new FileReader();
     r.onload=()=>{try{const data=JSON.parse(r.result);
         if(!data||!Array.isArray(data.workouts)||!Array.isArray(data.exercises))throw new Error("Not a Gym App backup");
-        confirmHandler=()=>{state=data;state.settings={...defaultSettings(),...data.settings};save();view={tab:"workout",screen:null,params:{}};render();toast("Backup restored");};
+        if(data.templates!=null&&!Array.isArray(data.templates))throw new Error("Backup templates are damaged");
+        if(data.measurements!=null&&(typeof data.measurements!=="object"||Array.isArray(data.measurements)))throw new Error("Backup measurements are damaged");
+        if(data.settings!=null&&(typeof data.settings!=="object"||Array.isArray(data.settings)))throw new Error("Backup settings are damaged");
+        confirmHandler=()=>{const prev=state;try{state=data;migrateState();}catch(e){state=prev;toast("Import failed: "+e.message);render();return;}
+          save();view={tab:"workout",screen:null,params:{}};render();toast("Backup restored");};
         confirmModal("Replace ALL current data with this backup?","Replace everything","");
       }catch(err){toast("Import failed: "+err.message);}};
     r.readAsText(el.files[0]);el.value="";return;}
@@ -2377,16 +2477,14 @@ function swipeEnd(x,y){if(!swipeStart)return;
   else if(dy<50&&dx>40&&swipedSet){swipedSet=null;render();}
   swipeStart=null;}
 if(typeof document!=="undefined"){
-document.addEventListener("touchstart",ev=>{const t=ev.changedTouches[0];swipeBegin(t.clientX,t.clientY,ev.target);},{passive:true});
-document.addEventListener("touchend",ev=>{const t=ev.changedTouches[0];swipeEnd(t.clientX,t.clientY);},{passive:true});
 document.addEventListener("pointerdown",ev=>swipeBegin(ev.clientX,ev.clientY,ev.target));
 document.addEventListener("pointerup",ev=>swipeEnd(ev.clientX,ev.clientY));}
 if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el=ev.target;
   if(el.dataset&&el.dataset.setEi!=null&&state.live){
     const ex=state.live.exercises[+el.dataset.setEi],field=el.dataset.field,s=ex.sets[+el.dataset.setSi];
-    if(field==="weight")s.weight=parseWeightInput(el.value);
-    else if(field==="reps")s.reps=num(el.value);
-    else if(field==="seconds")s.seconds=parseClock(el.value);
+    if(field==="weight"){s.weight=parseWeightInput(el.value);if(s.weight!=null&&s.weight<0)s.weight=null;}
+    else if(field==="reps"){s.reps=num(el.value);if(s.reps!=null&&s.reps<0)s.reps=null;}
+    else if(field==="seconds"){s.seconds=parseClock(el.value);if(s.seconds!=null&&s.seconds<0)s.seconds=null;}
     const prev=previousSets(ex.name,state.live.templateId);
     document.querySelectorAll('input[data-set-ei="'+el.dataset.setEi+'"][data-field="'+field+'"]').forEach(inp=>{
       const si=+inp.dataset.setSi;if(si<=+el.dataset.setSi||inp.value!=="")return;
@@ -2396,16 +2494,32 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
     if(field==="weight")document.querySelectorAll('button.qbtn[data-ei="'+el.dataset.setEi+'"]').forEach((b,i)=>{
       const st=ex.sets[i];b.classList.toggle("hide",!(st.weight!=null||greyValue(ex,i,"weight")!=null));});
     save();return;}
-  if(el.id==="history-search"){historyQuery=el.value;
-    const l=$("#history-list");if(l)l.innerHTML=historyListHTML();}
+  if(el.id==="history-search"){historyQuery=el.value;historyLimit=60;
+    clearTimeout(window.__histSearchT);window.__histSearchT=setTimeout(()=>{
+      const l=$("#history-list");if(l)l.innerHTML=historyListHTML();},180);}
   if(el.id==="exercise-search"){exerciseQuery=el.value;exLimit=30;
     const l=$("#exercise-list");if(l){l.innerHTML=exerciseListHTML();attachSentinel();}}
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
-  ghRetryPending();musclesSync(false);try{new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
+  ghRetryPending();musclesSync(false);try{const __langOb=new MutationObserver(muts=>{
+    if(__ruApplying)return;
+    const relevant=muts.some(m=>[...m.addedNodes].some(n=>n.nodeType===1)||
+      (m.target&&m.target.id!=="live-elapsed"&&m.target.id!=="rest-t"&&m.target.id!=="mini-elapsed"));
+    if(!relevant)return;
+    __langOb.disconnect();applyLanguage();__langOb.observe(document.body,{childList:true,subtree:true});});
+  __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
 setTimeout(maybeWeightPrompt,1200);
+if(typeof window!=="undefined"){let __resizeT=null;
+  window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}
+if(typeof window!=="undefined")window.addEventListener("storage",ev=>{
+  try{if(!state||ev.key!==profileKey()||!ev.newValue)return;
+    const incoming=JSON.parse(ev.newValue);
+    if(!incoming||!(incoming._savedAt>(state._savedAt||0)))return;
+    if(state.live){toast("Another tab saved newer data — finish/cancel here carefully, then reopen");return;}
+    state=incoming;migrateState();render();toast("Updated from another tab");
+  }catch(e){}});
 </script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{
