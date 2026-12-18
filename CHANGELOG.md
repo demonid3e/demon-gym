@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.59
+- Same 10 muscle groups in bars, picture and edit
+
 ## v0.23.58
 - Shared muscles: only Demon writes, others read
 

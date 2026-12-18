@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.58";
+const APP_VERSION="v0.23.59";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1339,6 +1339,8 @@ function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
    '<div class="muted small" style="margin-top:6px">EWMA 7d vs 28d (Williams 2017). 0.8–1.3 sweet spot, above 1.5 spike. Capacity grows with consistent training, so the same workout scores lower over time.</div></div>';
   const ms=muscleSummary();const ms35=muscleSummary(35);
   ms35.forEach(([bp])=>{if(!ms.find(x=>x[0]===bp))ms.push([bp,{sets:0,vol:0}]);});
+  ["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Core","Legs","Glutes","Calves"].forEach(bp=>{
+    if(!ms.find(x=>x[0]===bp))ms.push([bp,{sets:0,vol:0}]);});
   ms.sort((a,b)=>b[1].sets-a[1].sets||a[0].localeCompare(b[0]));
   if(ms.length){const max=Math.max(1,ms[0][1].sets);
     const base={};ms35.forEach(([bp,v])=>base[bp]=Math.max(1,(v.sets-(ms.find(x=>x[0]===bp)||[0,{sets:0}])[1].sets)/4));const ratio=(bp,sets)=>sets/(base[bp]||sets||1);const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
@@ -1431,6 +1433,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.59":["Same 10 muscle groups in bars, picture and edit"],
  "v0.23.58":["Shared muscles: only Demon writes, others read"],
  "v0.23.57":["Muscles ticks sync between phones via shared file"],
  "v0.23.56":["Arms exercises no longer pre-tick biceps+triceps+forearms, fuzzy glow without blur repaint, Russian muscle names"],
