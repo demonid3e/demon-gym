@@ -1,7 +1,10 @@
 # The Gym — Changelog
 
+## v0.23.52
+- Reverted to photo body map
+
 ## v0.23.51
-- Muscle-shaped glow zones, separate male/female maps
+- Anatomical vector body map, male and female
 
 ## v0.23.50
 - Glow pulse made cheaper (no blur filter repaint), Russian text for body map settings and Front/Back view labels
