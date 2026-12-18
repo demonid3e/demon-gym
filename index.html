@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.37";
+const APP_VERSION="v0.23.38";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -453,7 +453,7 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
  ["forearmL","Left forearm","cm"],["forearmR","Right forearm","cm"],["waist","Waist","cm"],["hips","Hips","cm"],
  ["thighL","Left thigh","cm"],["thighR","Right thigh","cm"],["calfL","Left calf","cm"],["calfR","Right calf","cm"]];
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,language:"en",deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,muscleView:"both",language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -1337,11 +1337,11 @@ function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
   if(ms.length){const max=Math.max(1,ms[0][1].sets);
     const base={};ms35.forEach(([bp,v])=>base[bp]=Math.max(1,(v.sets-(ms.find(x=>x[0]===bp)||[0,{sets:0}])[1].sets)/4));const ratio=(bp,sets)=>sets/(base[bp]||sets||1);const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
     html+='<div class="card"><b style="font-size:18px">Muscle groups · last 7 days</b>'+
-     '<div class="muted small">Bar = sets vs your busiest group · colour vs your 4-week average: green low, lime normal, yellow +10%, orange +30%, red +60% spike</div>'+
-     ms.map(([bp,v])=>'<div style="margin-top:10px"><div class="row spread"><span>'+esc(bp)+'</span>'+
+     '<div class="muted small">Bar = sets vs your busiest group · colour vs your 4-week average: green low, lime normal, yellow +10%, orange +30%, red +60% spike</div>'+(state.settings.muscleView!=="bars"?bodyMapHTML(ms,base):"")+
+     (state.settings.muscleView==="body"?"":ms.map(([bp,v])=>'<div style="margin-top:10px"><div class="row spread"><span>'+esc(bp)+'</span>'+
       '<span class="muted small">'+v.sets+' sets · '+Math.round(v.vol).toLocaleString()+' kg · '+(ratio(bp,v.sets)>=1?"+":"")+Math.round((ratio(bp,v.sets)-1)*100)+'% vs avg</span></div>'+
       '<div style="height:8px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:4px">'+
-      '<div style="height:100%;width:'+(v.sets/max*100)+'%;border-radius:5px;background:'+col(bp,v.sets)+'"></div></div></div>').join("")+'</div>';}
+      '<div style="height:100%;width:'+(v.sets/max*100)+'%;border-radius:5px;background:'+col(bp,v.sets)+'"></div></div></div>').join(""))+'</div>';}
   return html;}
 
 
@@ -1361,6 +1361,39 @@ function maybeWeightPrompt(){
      '<button class="btn" data-action="wp-save" style="margin-top:14px">Save weight</button>'+
      '<button class="btn secondary" data-action="wp-skip" style="margin-top:8px">Skip this week</button>');
   }catch(e){}
+}
+
+function bodyMapHTML(ms,base){
+  const sets={};ms.forEach(([bp,v])=>sets[bp]=v.sets);
+  const alias={Chest:"Chest",Back:"Back",Shoulders:"Shoulders",Shoulder:"Shoulders",Arms:"Arms",Biceps:"Biceps",Triceps:"Triceps",Legs:"Legs",Core:"Core",Abs:"Core",Glutes:"Glutes",Calves:"Calves",Forearms:"Forearms",Neck:"Neck",Cardio:"Cardio",Other:"Other"};
+  const get=g=>{let s=0,b=0;Object.keys(sets).forEach(bp=>{if((alias[bp]||bp)===g){s+=sets[bp];b+=base[bp]||0;}});
+    if(g==="Biceps"||g==="Triceps"){s+= (sets.Arms||0)/2;b+=(base.Arms||0)/2;}
+    if(g==="Glutes"||g==="Calves"){s+=(sets.Legs||0)/3;b+=(base.Legs||0)/3;}
+    return {s:s,b:b};};
+  const fill=g=>{const {s,b}=get(g);if(!s&&!b)return "rgba(255,255,255,.10)";
+    const r=b?s/b:(s?2:0);
+    return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":s?"#4ade80":"rgba(74,222,128,.25)";};
+  const P=(g,d)=>'<path d="'+d+'" fill="'+fill(g)+'" stroke="rgba(0,0,0,.35)" stroke-width="1.5"><title>'+g+'</title></path>';
+  const front='<svg viewBox="0 0 120 260" style="width:46%;max-width:170px">'+
+    '<circle cx="60" cy="18" r="13" fill="rgba(255,255,255,.18)"/>'+
+    P("Shoulders","M28 48 Q38 34 52 40 L52 58 Q36 62 28 56 Z")+P("Shoulders","M92 48 Q82 34 68 40 L68 58 Q84 62 92 56 Z")+
+    P("Chest","M38 44 Q60 38 82 44 L80 78 Q60 86 40 78 Z")+
+    P("Biceps","M24 58 Q16 84 20 108 L34 106 Q32 80 36 60 Z")+P("Biceps","M96 58 Q104 84 100 108 L86 106 Q88 80 84 60 Z")+
+    P("Forearms","M20 110 Q16 134 22 152 L32 148 Q30 128 33 110 Z")+P("Forearms","M100 110 Q104 134 98 152 L88 148 Q90 128 87 110 Z")+
+    P("Core","M42 82 Q60 88 78 82 L76 122 Q60 128 44 122 Z")+
+    P("Legs","M42 126 L58 126 L56 186 L44 186 Q40 156 42 126 Z")+P("Legs","M78 126 L62 126 L64 186 L76 186 Q80 156 78 126 Z")+
+    P("Calves","M45 190 L55 190 L54 238 L46 238 Z")+P("Calves","M75 190 L65 190 L66 238 L74 238 Z")+'</svg>';
+  const back='<svg viewBox="0 0 120 260" style="width:46%;max-width:170px">'+
+    '<circle cx="60" cy="18" r="13" fill="rgba(255,255,255,.18)"/>'+
+    P("Shoulders","M28 48 Q38 34 52 40 L52 58 Q36 62 28 56 Z")+P("Shoulders","M92 48 Q82 34 68 40 L68 58 Q84 62 92 56 Z")+
+    P("Back","M40 42 Q60 36 80 42 L78 96 Q60 104 42 96 Z")+
+    P("Triceps","M24 58 Q16 84 20 108 L34 106 Q32 80 36 60 Z")+P("Triceps","M96 58 Q104 84 100 108 L86 106 Q88 80 84 60 Z")+
+    P("Forearms","M20 110 Q16 134 22 152 L32 148 Q30 128 33 110 Z")+P("Forearms","M100 110 Q104 134 98 152 L88 148 Q90 128 87 110 Z")+
+    P("Glutes","M42 100 Q60 106 78 100 L76 130 Q60 136 44 130 Z")+
+    P("Legs","M42 134 L58 134 L56 188 L44 188 Q40 162 42 134 Z")+P("Legs","M78 134 L62 134 L64 188 L76 188 Q80 162 78 134 Z")+
+    P("Calves","M45 192 L55 192 L54 240 L46 240 Z")+P("Calves","M75 192 L65 192 L66 240 L74 240 Z")+'</svg>';
+  return '<div style="display:flex;justify-content:space-around;margin-top:10px">'+front+back+'</div>'+
+   '<div class="muted small" style="text-align:center">Front · Back — colour vs your 4-week average</div>';
 }
 function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(0,10)));
   const key=d=>d.toISOString().slice(0,10);
@@ -1399,6 +1432,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.38":["Body map: muscle colours on front/back figure"],
  "v0.23.37":["Muscle groups with no sets this week now show as 0 (-100% vs avg) instead of disappearing","Monday weigh-in prompt is per profile and only snoozes on Skip","Russian translations for muscle-bar legend and weigh-in prompt"],
  "v0.23.36":["Weigh-in prompt toggle in Settings, on by default"],
  "v0.23.35":["Monday weigh-in prompt, optional in Settings"],
@@ -1832,6 +1866,7 @@ function settingsHTML(){const s=state.settings;
   sel("firstWeekday","First weekday",[["1","Monday"],["0","Sunday"],["6","Saturday"]])+
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
   sel("xrmFormula","xRM Formula",[["hybrid","Hybrid"],["epley","Epley"],["brzycki","Brzycki"]])+
+  "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+
   "<h3 class='sec'>Reminders</h3>"+'<div class="switchrow"><span>Monday weigh-in prompt</span><input type="checkbox" class="sw" data-setting="weightPrompt" '+(s.weightPrompt!==false?"checked":"")+'></div>'+
   "<h3 class='sec'>Data management</h3>"+
   '<button class="menuitem" data-action="import-csv">Import CSV<br><span class="muted small">Import your workouts from a Strong CSV file (merge, no duplicates)</span></button>'+
