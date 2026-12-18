@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.59";
+const APP_VERSION="v0.23.60";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1245,7 +1245,7 @@ function exerciseEditHTML(params){if(!exerciseDraft){const e=params.name?exByNam
   '<label class="fl">Icon image (best 256×256) · repo file: assets/icons/'+iconSlug(d.name)+'.svg</label>'+
   (d.iconImg?'<div class="row"><span class="avatar" style="width:64px;height:64px"><img src="\'+esc(d.iconImg)+\'"></span><button class="btn secondary" data-action="remove-exercise-icon" style="width:auto">Remove icon</button></div>':"")+
   '<input type="file" id="ex-iconfile" accept="image/*,.ico,.png,.webp,.svg">'+
-   '<label class="fl">Body part</label>'+sel("ex-bodypart",d.bodyPart,["Chest","Back","Shoulders","Arms","Legs","Core","Cardio","Other"])+
+   '<label class="fl">Body part</label>'+sel("ex-bodypart",d.bodyPart,["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Core","Legs","Glutes","Calves","Cardio","Other"].concat(d.bodyPart==="Arms"?["Arms"]:[]))+
    '<label class="fl">Muscles worked — tick all involved, each gets the set</label><div style="display:flex;flex-wrap:wrap;gap:8px">'+
    ["Chest","Back","Shoulders","Biceps","Triceps","Forearms","Core","Legs","Glutes","Calves"].map(g=>{
      const cur=d.muscles&&d.muscles.length?d.muscles:(d.bodyPart==="Arms"?[]:[d.bodyPart]);
@@ -1433,6 +1433,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
  "v0.23.59":["Same 10 muscle groups in bars, picture and edit"],
  "v0.23.58":["Shared muscles: only Demon writes, others read"],
  "v0.23.57":["Muscles ticks sync between phones via shared file"],
@@ -1757,9 +1758,9 @@ async function musclesSync(push){
     for(const e of state.exercises){
       const r=remote[e.name];
       if(r&&r.muscles&&JSON.stringify(r.muscles)!==JSON.stringify(e.muscles||[])){
-        if(!push||!e.muscles||!e.muscles.length){e.muscles=r.muscles;changed=true;}
+        if(!push||e.muscles==null){e.muscles=r.muscles;changed=true;}
       }
-      if(push&&e.muscles&&e.muscles.length&&JSON.stringify((remote[e.name]||{}).muscles)!==JSON.stringify(e.muscles)){
+      if(push&&e.muscles&&(e.muscles.length||remote[e.name])&&JSON.stringify((remote[e.name]||{}).muscles)!==JSON.stringify(e.muscles)){
         remote[e.name]={muscles:e.muscles,at:new Date().toISOString()};changed="push";
       }
     }
