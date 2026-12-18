@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.43
+- Body map image fix
+
 ## v0.23.42
 - App opens on Profile screen
 
