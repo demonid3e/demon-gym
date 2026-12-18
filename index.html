@@ -257,7 +257,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.54";
+const APP_VERSION="v0.23.55";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1387,7 +1387,7 @@ function bodyMapHTML(ms,base){
       return paths.map(([side,d])=>{let tr="";
         if(leg&&(t.legSpread||t.legW))tr=' transform="translate('+((side==="left"?-(t.legSpread||0):side==="right"?(t.legSpread||0):0))+',0)'+(t.legW&&t.legW!==1?' translate('+cx+',0) scale('+t.legW+',1) translate('+(-cx)+',0)':"")+'"';
         else if(arm&&t.armSpread)tr=' transform="translate('+((side==="left"?-t.armSpread:side==="right"?t.armSpread:0))+',0)"';
-        return '<path class="'+(pulse?"glowzone":"")+'"'+tr+' d="'+d+'" fill="'+c+'" fill-opacity=".55" style="mix-blend-mode:screen"><title>'+g+'</title></path>';}).join("");}).join("")+'</g>';};
+        return '<path class="'+(pulse?"glowzone":"")+'"'+tr+' d="'+d+'" fill="'+c+'" fill-opacity=".6" style="mix-blend-mode:screen;filter:blur(5px)"><title>'+g+'</title></path>';}).join("");}).join("")+'</g>';};
   const pre=female?"female":"male";
   return '<div style="max-width:340px;margin:10px auto 0;border-radius:14px;overflow:hidden;background:#070714">'+
    '<svg viewBox="0 0 720 900" style="width:100%;display:block"><image href="'+(female?BODYMAP_FEMALE:BODYMAP_MALE)+'" width="720" height="900"/>'+
@@ -1431,6 +1431,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.55":["Softer fuzzier muscle glow"],
  "v0.23.54":["Tick muscles per exercise, sets credit each part"],
  "v0.23.53":["Pixel-aligned muscle glow on original pictures"],
  "v0.23.52":["Reverted to photo body map"],

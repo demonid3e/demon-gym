@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.55
+- Softer fuzzier muscle glow
+
 ## v0.23.54
 - Tick muscles per exercise, sets credit each part
 
