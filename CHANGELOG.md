@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.69
+- Tap rest timer countdown to return to workout
+
 ## v0.23.68
 - Prevent screen sleep on by default (existing installs switched on once)
 
