@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.53
+- Pixel-aligned muscle glow on original pictures
+
 ## v0.23.52
 - Reverted to photo body map
 
