@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.31";
+const APP_VERSION="v0.23.32";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1313,7 +1313,7 @@ function bodyLoad(){const byDay={};
   const grade=r<0.8?1:r<1.0?2:r<1.3?3:r<1.5?4:5;
   const label=["","Light — room to push","Building nicely","Sweet spot","High — watch recovery","Spike — deload risk"][grade];
   return {...cur,grade,label,capChange,series:series.slice(-56)};}
-function muscleSummary(){const since=Date.now()-7*864e5;const map={};
+function muscleSummary(days){const since=Date.now()-(days||7)*864e5;const map={};
   for(const w of state.workouts){if(new Date(w.date).getTime()<since)continue;
     for(const ex of w.exercises){const e=exByName(ex.name);const bp=e?e.bodyPart:"Other";
       map[bp]=map[bp]||{sets:0,vol:0};
@@ -1333,11 +1333,13 @@ function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
    '<div class="muted small" style="margin-top:6px">EWMA 7d vs 28d (Williams 2017). 0.8–1.3 sweet spot, above 1.5 spike. Capacity grows with consistent training, so the same workout scores lower over time.</div></div>';
   const ms=muscleSummary();
   if(ms.length){const max=ms[0][1].sets;
+    const base={};muscleSummary(35).forEach(([bp,v])=>base[bp]=Math.max(1,(v.sets-(ms.find(x=>x[0]===bp)||[0,{sets:0}])[1].sets)/4));const ratio=(bp,sets)=>sets/(base[bp]||sets||1);const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
     html+='<div class="card"><b style="font-size:18px">Muscle groups · last 7 days</b>'+
+     '<div class="muted small">Bar = sets vs your busiest group · colour vs your 4-week average: green low, lime normal, yellow +10%, orange +30%, red +60% spike</div>'+
      ms.map(([bp,v])=>'<div style="margin-top:10px"><div class="row spread"><span>'+esc(bp)+'</span>'+
-      '<span class="muted small">'+v.sets+' sets · '+Math.round(v.vol).toLocaleString()+' kg</span></div>'+
+      '<span class="muted small">'+v.sets+' sets · '+Math.round(v.vol).toLocaleString()+' kg · '+(ratio(bp,v.sets)>=1?"+":"")+Math.round((ratio(bp,v.sets)-1)*100)+'% vs avg</span></div>'+
       '<div style="height:8px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:4px">'+
-      '<div style="height:100%;width:'+(v.sets/max*100)+'%;border-radius:5px;background:linear-gradient(90deg,#3d5bff,#7b2ff7)"></div></div></div>').join("")+'</div>';}
+      '<div style="height:100%;width:'+(v.sets/max*100)+'%;border-radius:5px;background:'+col(bp,v.sets)+'"></div></div></div>').join("")+'</div>';}
   return html;}
 
 
@@ -1378,6 +1380,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.32":["Muscle bars coloured by weekly sets"],
  "v0.23.31":["App icon corners fixed: truly full bleed, no white corners"],
  "v0.23.30":["New app icon: dumbbell red slash, full bleed"],
  "v0.23.29":["Russian translation covers all screens (history, exercises, measure, menus, backup)","Exercise names stay English; dates in Russian"],

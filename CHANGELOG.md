@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.32
+- Muscle bars coloured by weekly sets
+
 ## v0.23.31
 - App icon corners fixed: truly full bleed, no white corners
 
