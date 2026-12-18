@@ -1,5 +1,10 @@
 # The Gym — Changelog
 
+## v0.23.37
+- Muscle groups with no sets this week show as 0 (-100% vs avg) instead of disappearing
+- Monday weigh-in prompt per profile; snoozes only on Skip, prompts after profile switch
+- Russian translations for muscle-bar legend and weigh-in prompt
+
 ## v0.23.36
 - Weigh-in prompt toggle in Settings, on by default
 
