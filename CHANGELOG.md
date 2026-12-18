@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.65
+- Fix neon nav icons not showing (missing size CSS)
+
 ## v0.23.64
 - Neon outline bottom nav icons (Profile, History, Exercises, Measure)
 

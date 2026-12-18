@@ -71,6 +71,11 @@ tr.done td.prev{color:#3fb950}
 .abs-frame{position:fixed;inset:0;width:100%;height:100dvh;border:0;z-index:60;background:#080a09}
 .abs-close-x{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;width:48px;height:48px;border-radius:50%;border:2px solid #505656;background:linear-gradient(145deg,#343839,#111414);color:#aaff00;font-size:20px;z-index:61;cursor:pointer}
 
+.bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:11px;color:var(--muted);background:none;border:0}
+.bottomnav button.active{color:var(--accent)}
+.bottomnav .ic{display:block;line-height:1;font-size:20px}
+.bottomnav .ic svg{width:26px;height:26px;display:block;opacity:.45;filter:saturate(.6)}
+.bottomnav button.active .ic svg{opacity:1;filter:drop-shadow(0 0 5px rgba(34,211,238,.8)) drop-shadow(0 0 8px rgba(232,121,249,.5))}
 .bottomnav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom,0px);z-index:40}
 .navbtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;font-size:11px;color:var(--muted)}
 .navbtn .navicon{font-size:20px;line-height:1}
@@ -258,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.64";
+const APP_VERSION="v0.23.65";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1548,7 +1553,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
