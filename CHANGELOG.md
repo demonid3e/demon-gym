@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.35
+- Monday weigh-in prompt, optional in Settings
+
 ## v0.23.34
 - Bitwarden no longer detects token field
 

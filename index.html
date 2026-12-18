@@ -256,7 +256,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.34";
+const APP_VERSION="v0.23.35";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1343,6 +1343,23 @@ function bodyLoadCardHTML(){const bl=bodyLoad();if(!bl)return "";
   return html;}
 
 
+
+function maybeWeightPrompt(){
+  try{
+    if(!state||state.settings.weightPrompt===false)return;
+    const now=new Date(); if(now.getDay()!==1)return;
+    const monday=toLocalISO(now).slice(0,10);
+    if(localStorage.getItem("gymWeightPromptWeek")===monday)return;
+    const entries=(state.measurements&&state.measurements.weight)||[];
+    if(entries.some(e=>e.date.slice(0,10)>=monday))return;
+    localStorage.setItem("gymWeightPromptWeek",monday);
+    openModal('<h3 style="margin-top:0">Weekly weigh-in</h3>'+
+     '<p class="muted">Monday check: enter your weight (kg).</p>'+
+     '<input id="wp-value" inputmode="decimal" placeholder="'+(state.settings.bodyweight||"")+'">'+
+     '<button class="btn" data-action="wp-save" style="margin-top:14px">Save weight</button>'+
+     '<button class="btn secondary" data-action="close-modal" style="margin-top:8px">Skip this week</button>');
+  }catch(e){}
+}
 function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(0,10)));
   const key=d=>d.toISOString().slice(0,10);
   const today=new Date();today.setHours(12,0,0,0);
@@ -1380,6 +1397,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+ "v0.23.35":["Monday weigh-in prompt, optional in Settings"],
  "v0.23.34":["Bitwarden no longer detects token field"],
  "v0.23.33":["Settings: profiles/backup/help moved to bottom"],
  "v0.23.32":["Muscle bars coloured by weekly sets"],
@@ -2099,6 +2117,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       else{d.id=uid();state.exercises.push(d);}
       save();const nm=d.name;exerciseDraft=null;if(view.params.from==="template-edit"&&templateDraft)view={tab:"workout",screen:"template-edit",params:{id:templateDraft.id}};else view={tab:"exercises",screen:"exercise",params:{name:nm,tab:"about"}};render();break;}
     case "open-measure":view={tab:"measure",screen:"measure-detail",params:{key:el.dataset.key}};render();break;
+    case "wp-save":{const v=parseWeightInput($("#wp-value").value);if(v==null){toast("Enter a value");break;}state.measurements.weight.push({date:toLocalISO(new Date()).slice(0,10)+"T12:00:00",value:v});state.measurements.weight.sort((a,b)=>a.date<b.date?-1:1);state.settings.bodyweight=v;save();closeModal();render();toast("Saved");break;}
     case "add-measure":{const key=el.dataset.key;let v=num($("#measure-value").value);
       if(v==null){toast("Enter a value");break;}
       if(key==="weight")v=parseWeightInput($("#measure-value").value);
@@ -2275,6 +2294,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
 if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
   ghRetryPending();try{new MutationObserver(()=>applyLanguage()).observe(document.body,{childList:true,subtree:true});}catch(e){} applyLanguage();maybeUpdateSplash();});}
 if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getState:()=>state,setView:v=>{view=v;},getView:()=>view}};}
+setTimeout(maybeWeightPrompt,1200);
 </script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{
