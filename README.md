@@ -164,3 +164,5 @@ private repository that only you control — never to this public repo.
   others if a phone is lost.
 - Set a profile PIN — it locks profile switching and backup settings,
   and creating a profile whose backup already exists requires its PIN.
+
+Body map muscle paths: react-native-body-highlighter by ELABBASSI Hicham, MIT License.
