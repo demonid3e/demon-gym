@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.44
+- Body map glow clears at zero sets, recalculated every profile render
+
 ## v0.23.43
 - Body map image fix
 
