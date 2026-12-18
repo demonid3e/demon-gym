@@ -15,6 +15,54 @@ with internet.
 
 ![Settings, profiles and GitHub backup](assets/screenshots/settings.svg)
 
+
+## Installation
+
+### Android (Chrome)
+
+1. Open https://demonid3e.github.io/demon-gym/ in **Chrome**.
+2. Tap the **⋮ menu** (top right) → **Install app** (or "Add to Home screen").
+3. Confirm **Install**. The Gym appears on your home screen like a normal app.
+4. Open it once with internet so it caches everything; after that it works
+   fully offline and updates itself when opened online.
+
+### iPhone / iPad (Safari)
+
+1. Open https://demonid3e.github.io/demon-gym/ in **Safari** (must be Safari,
+   not Chrome).
+2. Tap **Share** (square with arrow) → **Add to Home Screen**.
+3. Name it **The Gym** → **Add**.
+4. Open it from the home screen once with internet; after that it works
+   offline. Notifications need iOS 16.4+ and the installed home-screen app.
+
+> Your data is stored on your phone. Before removing the app, back up in
+> Profile → Settings → Backup (Cloud or Local), and Restore after reinstalling.
+
+## Установка
+
+### Android (Chrome)
+
+1. Откройте https://demonid3e.github.io/demon-gym/ в **Chrome**.
+2. Нажмите **меню ⋮** (справа сверху) → **Установить приложение**
+   (или «Добавить на главный экран»).
+3. Подтвердите **Установить**. The Gym появится на главном экране как обычное
+   приложение.
+4. Откройте его один раз с интернетом, чтобы всё сохранилось; дальше оно
+   работает полностью офлайн и обновляется само при открытии с интернетом.
+
+### iPhone / iPad (Safari)
+
+1. Откройте https://demonid3e.github.io/demon-gym/ в **Safari** (именно
+   Safari, не Chrome).
+2. Нажмите **Поделиться** (квадрат со стрелкой) → **На экран «Домой»**.
+3. Назовите **The Gym** → **Добавить**.
+4. Откройте с главного экрана один раз с интернетом; дальше работает
+   офлайн. Уведомления требуют iOS 16.4+ и установленное приложение.
+
+> Данные хранятся на телефоне. Перед удалением сделайте копию в
+> Профиль → Настройки → Резервная копия (облако или локально) и восстановите
+> после переустановки.
+
 ## Features
 
 - **Workouts & templates** — quick start, templates, supersets, warm-up /
