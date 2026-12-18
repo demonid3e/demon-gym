@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.64
+- Neon outline bottom nav icons (Profile, History, Exercises, Measure)
+
 ## v0.23.63
 - Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency
 - Info button next to each measure explaining how to measure it correctly

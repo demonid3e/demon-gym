@@ -258,7 +258,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.63";
+const APP_VERSION="v0.23.64";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -642,7 +642,7 @@ function applyTheme(){let t=state.settings.theme;if(t==="auto")t=matchMedia("(pr
   const a=ACCENTS[state.settings.accent]||ACCENTS.blue;
   document.documentElement.style.setProperty("--accent",a[0]);
   document.documentElement.style.setProperty("--accent2",a[1]);}
-function navHTML(){const tabs=[["profile","👤","Profile"],["history","🕐","History"],["workout","+","Workout"],["exercises","🏋","Exercises"],["measure","📏","Measure"]];
+function navHTML(){const tabs=[["profile",'<svg viewBox="0 0 24 24" fill="none" stroke="url(#navg-profile)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="navg-profile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',"Profile"],["history",'<svg viewBox="0 0 24 24" fill="none" stroke="url(#navg-history)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="navg-history" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6"/><path d="M3.5 12H7M3.5 12l2-3"/><path d="M12 7v5l3.5 2"/></svg>',"History"],["workout","+","Workout"],["exercises",'<svg viewBox="0 0 24 24" fill="none" stroke="url(#navg-exercises)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="navg-exercises" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>',"Exercises"],["measure",'<svg viewBox="0 0 24 24" fill="none" stroke="url(#navg-measure)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="navg-measure" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><rect x="3" y="7" width="13" height="11" rx="3"/><circle cx="9.5" cy="12.5" r="3"/><path d="M16 15h5v3h-5M18.5 15v2M21 15v2"/></svg>',"Measure"]];
   return '<nav class="bottomnav">'+tabs.map(([k,ic,label])=>'<button data-action="tab" data-tab="'+k+'" class="'+(view.tab===k?"active":"")+(k==="workout"?" centre":"")+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")+"</nav>";}
 function liveBarHTML(){if(!state.live||view.screen==="live")return "";
   return '<button class="minibar" data-action="open-live"><b>'+esc(state.live.name)+'</b><span id="mini-elapsed">'+fmtClock(liveElapsed())+"</span></button>";}
@@ -1548,7 +1548,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
