@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.69";
+const APP_VERSION="v0.23.70";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -737,8 +737,8 @@ setInterval(()=>{if(!state)return;const el=$("#live-elapsed");if(el&&state.live)
   if(restTimer&&!restTimer.paused){const r=restRemaining();const rt=$("#rest-t");if(rt)rt.textContent=fmtClock(r);
     if(r<=0){stopRest();beep();if(state.settings.restVibrate&&navigator.vibrate)navigator.vibrate([182,73,182]);toast("Rest finished");}}},250);
 let wakeLock=null;
-async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep!==false&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");}
-  else if(wakeLock){await wakeLock.release();wakeLock=null;}}catch(e){}}
+async function updateWakeLock(){try{if(state.live&&state.settings.preventSleep!==false&&navigator.wakeLock){if(wakeLock&&!wakeLock.released)return;wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null;});}
+  else if(wakeLock){const wl=wakeLock;wakeLock=null;await wl.release();}}catch(e){}}
 if(typeof document!=="undefined")document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updateWakeLock();});
 
 /* Android/browser back: view history stack */
@@ -1553,7 +1553,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
@@ -2210,7 +2210,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "tpl-remove":templateDraft.name=$("#tpl-name").value;templateDraft.exercises.splice(+el.dataset.i,1);render();break;
     case "tpl-up":{templateDraft.name=$("#tpl-name").value;const i=+el.dataset.i;if(i>0){[templateDraft.exercises[i-1],templateDraft.exercises[i]]=[templateDraft.exercises[i],templateDraft.exercises[i-1]];}render();break;}
     case "tpl-add-exercise":templateDraft.name=$("#tpl-name").value;openPicker("template");break;
-    case "open-live":view.screen="live";render();break;
+    case "open-live":view={tab:"workout",screen:"live",params:{}};render();break;
     case "collapse-live":view={tab:"workout",screen:null,params:{}};render();break;
     case "tick-set":tickSet(ei,si);break;
     case "add-set":state.live.exercises[ei].sets.push(blankSet());save();render();break;
@@ -2479,7 +2479,7 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
   if(el.dataset&&el.dataset.measureToggle){state.settings.measureOn=state.settings.measureOn||{};state.settings.measureOn[el.dataset.measureToggle]=el.checked;save();render();return;}
   if(el.dataset&&el.dataset.setting){const k=el.dataset.setting;
     state.settings[k]=el.type==="checkbox"?el.checked:(k==="firstWeekday"?+el.value:el.value);
-    save();render();return;}
+    if(k==="preventSleep")updateWakeLock();save();render();return;}
   if(el.id==="set-name"){state.settings.name=el.value.trim()||"Demon";save();return;}
   if(el.id==="set-bodyweight"){state.settings.bodyweight=num(el.value)||state.settings.bodyweight;save();toast("Bodyweight saved");return;}
   if(el.id==="set-restdefault"){state.settings.restDefault=num(el.value)||120;save();return;}
@@ -2535,7 +2535,7 @@ function swipeEnd(x,y){if(!swipeStart)return;
   else if(dy<50&&dx>40&&swipedSet){swipedSet=null;render();}
   swipeStart=null;}
 if(typeof document!=="undefined"){
-document.addEventListener("pointerdown",ev=>swipeBegin(ev.clientX,ev.clientY,ev.target));
+document.addEventListener("pointerdown",ev=>{swipeBegin(ev.clientX,ev.clientY,ev.target);updateWakeLock();});
 document.addEventListener("pointerup",ev=>swipeEnd(ev.clientX,ev.clientY));}
 if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el=ev.target;
   if(el.dataset&&el.dataset.setEi!=null&&state.live){
@@ -2559,7 +2559,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
     const l=$("#exercise-list");if(l){l.innerHTML=exerciseListHTML();attachSentinel();}}
   if(el.id==="picker-search"){pickerQuery=el.value;
     const l=$("#picker-list");if(l)l.innerHTML=pickerListHTML();}});
-if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
+if(typeof document!=="undefined"&&document.getElementById("app")){window.addEventListener("error",e=>{const b=$("#banner");if(b)b.innerHTML='<div class="banner">Error: '+esc(e.message||"unknown")+"</div>";});loadState(()=>{render();updateWakeLock();try{if(!localStorage.getItem("updTplOffV1")){localStorage.setItem("updTplOffV1","1");if(state&&state.settings){state.settings.updateTemplatePrompt=false;save();}}}catch(e){}
   ghRetryPending();musclesSync(false);try{const __langOb=new MutationObserver(muts=>{
     if(__ruApplying)return;
     const relevant=muts.some(m=>[...m.addedNodes].some(n=>n.nodeType===1)||

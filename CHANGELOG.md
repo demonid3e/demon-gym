@@ -1,5 +1,9 @@
 # The Gym — Changelog
 
+## v0.23.70
+- Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings
+- Returning to workout from rest timer/mini-bar highlights Workout tab
+
 ## v0.23.69
 - Tap rest timer countdown to return to workout
 
