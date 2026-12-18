@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.46
+- Cyberpunk exercise icons for 43 exercises
+
 ## v0.23.45
 - Woman model zones remapped
 
