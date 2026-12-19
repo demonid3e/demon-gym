@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.73
+- Measure graphs: card shown for every toggled measure, hint until 2 entries
+
 ## v0.23.72
 - Rest finish knocks another 10% faster
 
