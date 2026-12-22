@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.74
+- Fix quiet noise every 30s during rest (silent loop now near-silent)
+
 ## v0.23.73
 - Measure graphs: card shown for every toggled measure, hint until 2 entries
 

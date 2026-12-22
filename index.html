@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.73";
+const APP_VERSION="v0.23.74";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -662,7 +662,7 @@ let _silentEl=null;
 function mediaRest(on){
   try{
     if(on){
-      if(!_silentEl){_silentEl=new Audio(makeWav(1,30));_silentEl.loop=true;_silentEl.volume=1;}
+      if(!_silentEl){_silentEl=new Audio(makeWav(1,30,2));_silentEl.loop=true;_silentEl.volume=0.01;}
       _silentEl.play().catch(()=>{});
       let title="Rest timer",sub="";
       if(state.live&&state.live.exercises){
@@ -707,8 +707,8 @@ function restNotification(on){
 function startRest(seconds){if(!seconds)return;restTimer={total:seconds,endsAt:Date.now()+seconds*1000,paused:!state.settings.restAutoStart,remaining:seconds};if(!restTimer.paused){mediaRest(true);restNotification(true);}renderOverlay();}
 function stopRest(){restTimer=null;mediaRest(false);restNotification(false);renderOverlay();}
 let beepAudio=null;
-function makeWav(freq,dur){const sr=22050,n=Math.floor(sr*dur),buf=new Int16Array(n);
-  for(let i=0;i<n;i++)buf[i]=Math.sin(2*Math.PI*freq*i/sr)*12000*Math.min(1,(n-i)/800);
+function makeWav(freq,dur,amp){const sr=22050,n=Math.floor(sr*dur),buf=new Int16Array(n);
+  for(let i=0;i<n;i++)buf[i]=Math.sin(2*Math.PI*freq*i/sr)*(amp==null?12000:amp)*Math.min(1,i/800,(n-i)/800);
   const bytes=new Uint8Array(44+n*2),dv=new DataView(bytes.buffer);
   const wstr=(o,s)=>{for(let i=0;i<s.length;i++)bytes[o+i]=s.charCodeAt(i);};
   wstr(0,"RIFF");dv.setUint32(4,36+n*2,true);wstr(8,"WAVEfmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
@@ -1561,7 +1561,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
