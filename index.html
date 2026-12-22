@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.74";
+const APP_VERSION="v0.23.75";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -812,8 +812,8 @@ function applyLanguageInner(){
 
 function render(){trackView();applyTheme();chartRegistry={};let html="";
   const __ae=document.activeElement;let __focus=null;
-  if(__ae&&(__ae.tagName==="INPUT"||__ae.tagName==="TEXTAREA"||__ae.tagName==="SELECT")&&__ae.id)
-    __focus={id:__ae.id,start:__ae.selectionStart,end:__ae.selectionEnd};
+  if(__ae&&(__ae.tagName==="INPUT"||__ae.tagName==="TEXTAREA"||__ae.tagName==="SELECT")&&(__ae.id||(__ae.dataset&&__ae.dataset.setEi!=null)))
+    __focus={id:__ae.id||null,setEi:__ae.dataset?__ae.dataset.setEi:null,setSi:__ae.dataset?__ae.dataset.setSi:null,field:__ae.dataset?__ae.dataset.field:null,start:__ae.selectionStart,end:__ae.selectionEnd};
   if(view.screen==="live")html=liveHTML();
   else if(view.screen==="template")html=templateDetailHTML(view.params.id);
   else if(view.screen==="template-edit")html=templateEditHTML(view.params);
@@ -826,7 +826,8 @@ function render(){trackView();applyTheme();chartRegistry={};let html="";
   else html={profile:profileHTML,history:historyHTML,workout:workoutTabHTML,exercises:exercisesHTML,measure:measureHTML}[view.tab]();
   $("#app").innerHTML=html+liveBarHTML()+navHTML();
   attachSentinel();renderBanner();renderOverlay();drawCharts();
-  if(__focus){const el=document.getElementById(__focus.id);
+  if(__focus){const el=__focus.id?document.getElementById(__focus.id)
+      :document.querySelector('input[data-set-ei="'+__focus.setEi+'"][data-set-si="'+__focus.setSi+'"][data-field="'+__focus.field+'"]');
     if(el&&document.activeElement!==el){try{el.focus({preventScroll:true});
       if(__focus.start!=null&&el.setSelectionRange)el.setSelectionRange(__focus.start,__focus.end);}catch(e){}}}}
 function renderOverlay(){const o=$("#overlay");if(!o)return;
@@ -1561,7 +1562,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.75":["Keyboard stays open when tapping next KG/reps cell (no re-render on cell change); focus restored after renders"],"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
@@ -2492,7 +2493,21 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
     else if(field==="seconds"){s.seconds=parseClock(el.value);if(s.seconds!=null&&s.seconds<0)s.seconds=null;}
     s.touched=s.touched||{};s.touched[field]=true;
     if(si===0)propagateField(ex,field);
-    save();render();return;}
+    save();
+    /* No full render here: change fires on blur, render would destroy the
+       newly tapped cell and close the keyboard. Refresh in place instead. */
+    if(document.activeElement!==el)
+      el.value=s[field]==null?"":(field==="weight"?dispWeight(s.weight):field==="seconds"?fmtClock(s.seconds):s.reps);
+    const prev=previousSets(ex.name,state.live.templateId);
+    document.querySelectorAll('input[data-set-ei="'+el.dataset.setEi+'"][data-field="'+field+'"]').forEach(inp=>{
+      if(inp===el||inp.value!=="")return;
+      const isi=+inp.dataset.setSi;
+      const v=greyValue(ex,isi,field),pv=prev[isi]?prev[isi][field]:null;
+      inp.placeholder=v!=null?(field==="weight"?dispWeight(v):field==="seconds"?fmtClock(v):v)
+        :(pv!=null?(field==="weight"?dispWeight(pv):field==="seconds"?fmtClock(pv):pv):(field==="seconds"?"0:30":""));});
+    if(field==="weight")document.querySelectorAll('button.qbtn[data-ei="'+el.dataset.setEi+'"]').forEach((b,i)=>{
+      const st=ex.sets[i];if(st)b.classList.toggle("hide",!(st.weight!=null||greyValue(ex,i,"weight")!=null));});
+    return;}
   if(el.dataset&&el.dataset.noteEi!=null&&state.live){state.live.exercises[+el.dataset.noteEi].note=el.value;save();return;}
   if(el.dataset&&el.dataset.measureToggle){state.settings.measureOn=state.settings.measureOn||{};state.settings.measureOn[el.dataset.measureToggle]=el.checked;save();render();return;}
   if(el.dataset&&el.dataset.setting){const k=el.dataset.setting;
