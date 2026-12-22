@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.76
+- Template start: set count matches last session if you did more sets
+
 ## v0.23.75
 - Keyboard stays open when tapping next KG/reps cell (no re-render on cell change); focus restored after renders
 

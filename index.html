@@ -263,7 +263,7 @@ table.sets td input[data-field="time"]{min-width:64px}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.23.75";
+const APP_VERSION="v0.23.76";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -907,7 +907,7 @@ function startWorkout(name,templateId,exerciseList,opts){opts=opts||{};
 function startFromTemplate(t){const list=[],missing=[];
   for(const te of t.exercises){const e=exById(te.exerciseId);
     if(!e){missing.push(te.exerciseId);continue;}
-    list.push({exerciseId:te.exerciseId,name:e.name,note:e.note||"",group:te.group||"",rest:te.rest!=null?te.rest:e.rest,sets:Array.from({length:te.sets},blankSet)});}
+    list.push({exerciseId:te.exerciseId,name:e.name,note:e.note||"",group:te.group||"",rest:te.rest!=null?te.rest:e.rest,sets:Array.from({length:Math.max(te.sets,previousSets(e.name,t.id).filter(x=>x.type!=="warmup").length)},blankSet)});}
   if(missing.length)toast(missing.length+" template exercise(s) missing — skipped");
   if(!list.length){toast("Template has no available exercises");return;}
   startWorkout(t.name,t.id,list);}
@@ -1562,7 +1562,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.23.75":["Keyboard stays open when tapping next KG/reps cell (no re-render on cell change); focus restored after renders"],"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
+"v0.23.76":["Template start: set count matches last session if you did more sets"],"v0.23.75":["Keyboard stays open when tapping next KG/reps cell (no re-render on cell change); focus restored after renders"],"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
  "v0.23.62":["Full code-review fix pass: backup/restore, sync, timers, records, translation performance"],
  "v0.23.61":["Muscles 0 / 0.5 / 1 per exercise"],
  "v0.23.60":["Body part list matches the 10 muscle groups; unticking all muscles now syncs"],
