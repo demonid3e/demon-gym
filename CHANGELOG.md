@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.77
+- Rest finished: notification bar stays (tap to return) until next set/workout end
+
 ## v0.23.76
 - Template start: set count matches last session if you did more sets
 
