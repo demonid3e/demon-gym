@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.4
+- Fix ticking a set with grey propagated values: tapping a grey cell then the tick marked it touched-blank on blur, so the tick refused the weight/reps/time shown on screen ("Enter whole reps first"). Empty cell now fills from the grey propagated/previous value in all exercises (weighted, bodyweight, timed, distance); typed invalid values (8.5 reps, abc) are still rejected and never silently replaced
+
 ## v0.24.3
 - Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps
 

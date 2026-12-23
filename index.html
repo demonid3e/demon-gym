@@ -298,7 +298,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.3";
+const APP_VERSION="v0.24.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1717,7 +1717,7 @@ function greyValue(ex,si,field){/* nearest row above of the same kind (warmup vs
     if(field==="weight"?v>=0:v>0)return v;}
   return null;}
 function placeholderFor(ex,si,field,prev,type){const s=ex.sets[si];
-  if(s.touched&&s.touched[field]&&s[field]==null)return ""; /* explicit blank respected */
+  if(s.invalid&&s.invalid[field]&&s[field]==null)return ""; /* typed invalid: no grey fill until corrected */
   const fmt=v=>field==="weight"?dispWeight(v):field==="seconds"?fmtClock(v):String(v);
   const valid=v=>v!=null&&(field==="weight"?(type==="weighted"?v>0:v>=0):v>0);
   const g=greyValue(ex,si,field);if(valid(g))return fmt(g);
@@ -1725,6 +1725,12 @@ function placeholderFor(ex,si,field,prev,type){const s=ex.sets[si];
   if(valid(pv))return fmt(pv); /* previous 0 reps / 0 kg weighted never fills */
   return field==="seconds"?"0:30":"";}
 function propagateField(ex,field){}
+function markSetField(s,field,parsed){/* empty cell = grey propagated value applies on tick;
+   only a typed invalid value (8.5 reps, abc) blocks the fill */
+  s.touched=s.touched||{};s.invalid=s.invalid||{};
+  if(!parsed.valid){s.touched[field]=true;s.invalid[field]=true;}
+  else if(parsed.value==null){delete s.touched[field];delete s.invalid[field];}
+  else{s.touched[field]=true;delete s.invalid[field];}}
 function parseSetField(field,raw){const str=String(raw==null?"":raw).trim();
   if(str==="")return {value:null,valid:true};
   if(field==="weight"){const v=parseWeightInput(str);return {value:v,valid:v!=null&&v>=0};}
@@ -1849,10 +1855,20 @@ function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];cons
     save();render();return;} /* untick kills only its own rest */
   const prev=previousSets(ex.name,w.templateId,ex.exerciseId);
   const p=prevForSet(prev,ex.sets,si);
-  const touched=s.touched||{};
+  /* Read the row's cells as shown: an empty cell means "use the grey
+     propagated value", a typed value wins, typed invalid still rejects.
+     (Tapping a grey cell then the tick used to mark it touched-blank on
+     blur and the tick refused the very value on screen.) */
+  if(typeof document!=="undefined"&&document.querySelectorAll){
+    document.querySelectorAll('input[data-set-ei="'+ei+'"][data-set-si="'+si+'"]').forEach(inp=>{
+      const field=inp.dataset.field;if(!field)return;
+      const raw=String(inp.value==null?"":inp.value).trim();
+      if(raw===""){if(s.touched)delete s.touched[field];return;}
+      const parsed=parseSetField(field,raw);
+      s[field]=parsed.valid?parsed.value:null;markSetField(s,field,parsed);});}
   const candidate=(field)=>{
     if(s[field]!=null)return s[field];
-    if(touched[field])return null; /* explicit blank respected */
+    if(s.invalid&&s.invalid[field])return null; /* typed invalid: never silently fill grey */
     const g=greyValue(ex,si,field);
     const ok=v=>v!=null&&(field==="weight"?(type==="weighted"?v>0:v>=0):v>0);
     if(ok(g))return g;
@@ -1864,6 +1880,7 @@ function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];cons
   const reps=type==="timed"?null:candidate("reps");
   const seconds=type==="timed"?candidate("seconds"):null;
   /* validate before mutating: a failed tick changes nothing */
+  if(s.invalid&&s.invalid.weight){toast(L("Enter a valid weight","Введите корректный вес"));return;}
   if(type==="timed"){
     if(!(seconds>0)||!Number.isInteger(seconds)){toast(L("Enter a time first","Сначала введите время"));return;}
     if(weight!=null&&!(weight>=0)){toast(L("Enter a valid weight","Введите корректный вес"));return;}}
@@ -1874,7 +1891,7 @@ function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];cons
   s.weight=weight;
   if(type==="timed"){s.seconds=seconds;s.reps=null;}
   else{s.reps=reps;s.seconds=null;}
-  s.done=true;
+  s.done=true;delete s.invalid;
   const prKinds=checkSetPR(ex,ei,si);
   if(!prKinds.length||state.settings.prCelebration===false)tickSound();
   save();render();
@@ -1914,7 +1931,7 @@ function finishWorkout(incompleteMode,opts){opts=opts||{};const w=state.live;if(
         if(incompleteMode!=="keep")return s.done&&isValidSet(s,type)||(s.done&&s.type==="warmup"&&isValidWarmup(s,type));
         if(s.done)return isValidSet(s,type)||(s.type==="warmup"&&isValidWarmup(s,type));
         return !!(s.reps||s.seconds||s.weight); /* kept incomplete kept, pure blank dropped */})
-        .map(s=>{const c={...s};delete c.touched;
+        .map(s=>{const c={...s};delete c.touched;delete c.invalid;
           if(type==="timed")c.reps=null;else c.seconds=null; /* clear stale cross-field */
           if(!c.done){delete c.pr;delete c.prKinds;delete c.prCelebrated;}
           return c;});
@@ -2950,7 +2967,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.24.3":["Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps"],"v0.24.2":["Muscle balance: push/pull now counts primary muscles only (secondary 0.5 excluded) and shows the ratio, e.g. Pull 145 (1.21×); warning still at 1.5× over 28 days, legs summary unchanged incl. running"],
+"v0.24.4":["Fix: ticking a set now accepts the grey propagated weight/reps/time shown in the cell (all exercises) — no need to retype it; typed invalid values are still rejected"],"v0.24.3":["Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps"],"v0.24.2":["Muscle balance: push/pull now counts primary muscles only (secondary 0.5 excluded) and shows the ratio, e.g. Pull 145 (1.21×); warning still at 1.5× over 28 days, legs summary unchanged incl. running"],
 "v0.24.1":["Muscle balance: push/pull ratio and Push/Pull/Legs summary now judged over the last 28 days (legs-neglected, spike, neglected-group and core warnings still use 7 days)"],"v0.24.0":["Full code-review fix release: Abs Timer completion, swipe-delete set, backup overwrite guard, deep restore validation, PR definitions unified, warmup/blank handling, running baseline, rest persistence, Russian performance, modal focus, Monday prompt chain, SW precache"],"v0.23.84":["PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history"],"v0.23.83":["Fix running entry dated today not counting in last 7 days"],"v0.23.82":["Monday prompts now chain: weigh-in first, then the weekly running check-in in the same app open, so neither is missed"],
 "v0.23.81":["Weekly running load: Monday check-in (km + average pace) or add manually on Profile; run load is added on top of strength as a striped segment on Legs/Glutes/Calves bars, body-map glow and body load — strength numbers unchanged"],
 "v0.23.80":["Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (back-off sets by default, top set untouched); tap the suggestion in a workout to fill empty sets"],
@@ -4283,7 +4300,7 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
     const prSigBefore=JSON.stringify(state.live.exercises.map(x=>x.sets.map(y=>y.prKinds||null)));
     const parsed=parseSetField(field,el.value);
     s[field]=parsed.valid?parsed.value:null;
-    s.touched=s.touched||{};s.touched[field]=true;
+    markSetField(s,field,parsed);
     if(!parsed.valid){el.value="";
       toast(field==="reps"?L("Reps must be a whole number","Повторения — целое число")
         :field==="seconds"?L("Time must be like 1:30","Время должно быть вида 1:30")
@@ -4415,7 +4432,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
     const ex=state.live.exercises[+el.dataset.setEi],field=el.dataset.field,s=ex.sets[+el.dataset.setSi];
     const parsed=parseSetField(field,el.value);
     s[field]=parsed.valid?parsed.value:null;
-    s.touched=s.touched||{};s.touched[field]=true;
+    markSetField(s,field,parsed);
     if(s.done)revalidateLivePRs();
     const prev=previousSets(ex.name,state.live.templateId,ex.exerciseId);
     const e0=exById(ex.exerciseId);const type=e0?e0.type:"weighted";
