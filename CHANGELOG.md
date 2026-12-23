@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.7
+- Rest finished: 3 short pre-vibrations [120, 90, 120, 90, 120], short pause, then clean generated higher knock (900 Hz, two hits) at normal speed (no 1.21× speedup distortion) with vibration synced [180, 70, 180]; sound/vibrate settings independent (sound off = vibrations only, vibrate off = knock immediately); pending knock cancelled if rest restarts/skips or workout finishes during the pause
+
 ## v0.24.6
 - Muscle balance push/pull bar: lime imbalance-threshold ticks at 40% and 60% (1.5× = 60/40 share) with translucent safe-zone band between them, 1.5× labels under the ticks and a small-print legend (EN/RU); boundary inside the lime zone = balanced, a crossed tick turns red; centre white tick unchanged
 
