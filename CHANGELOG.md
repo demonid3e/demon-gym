@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.8
+- Rest finished pre-vibrations now 1 second each: [1000, 200, 1000, 200, 1000], knock after 3.6s with synced [180, 70, 180]; sound/vibrate settings independent, pending knock cancelled on restart/skip/finish
+
 ## v0.24.7
 - Rest finished: 3 short pre-vibrations [120, 90, 120, 90, 120], short pause, then clean generated higher knock (900 Hz, two hits) at normal speed (no 1.21× speedup distortion) with vibration synced [180, 70, 180]; sound/vibrate settings independent (sound off = vibrations only, vibrate off = knock immediately); pending knock cancelled if rest restarts/skips or workout finishes during the pause
 
