@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.0
+- Edit workout template reworked: compact full-width rows (exercise name one line, long sets/rest/superset/body-part text underneath), +/-/arrow/pencil/X row buttons removed; long-press row or drag ☰ lifts the row (scale/shadow) and other rows make space as it moves, drop settles order in draft, Escape/pointer-cancel restores; ••• menu per row with Edit exercise, Sets count stepper modal and Remove exercise; Remove now confirms "Remove <name> from template? Are you sure?" instead of deleting instantly; Russian strings
+
 ## v0.24.9
 - Profile card reordering: Settings → Dashboard → Profile card order lists Body load, Muscle groups / body map, Muscle balance, Running, Streaks / heatmap and Dashboard charts with 44px up/down buttons and long-press drag (☰); Reset to default order; order stored per profile in settings.profileOrder (sanitised on restore/import: unknown dropped, missing appended), header fixed at top, hidden-by-toggle cards keep their place
 

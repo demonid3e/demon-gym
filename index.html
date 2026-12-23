@@ -214,6 +214,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid #7b2ff7}
 h2.big{background:linear-gradient(90deg,#fff,#b9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .spinner{width:34px;height:34px;border:4px solid rgba(255,255,255,.2);border-top-color:#aaff00;border-radius:50%;animation:spin .8s linear infinite;margin:14px auto}@keyframes spin{to{transform:rotate(360deg)}}
 .dragname{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tpl-row{display:flex;align-items:center;gap:4px;padding:10px 8px 10px 14px;margin-bottom:8px}
+.tpl-main{flex:1;min-width:0;text-align:left;padding:4px 0;min-height:44px}
+.tpl-name{display:block;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpl-meta{display:block;color:var(--muted);font-size:13px;margin-top:2px;white-space:normal;overflow-wrap:anywhere}
+.tpl-handle{flex:none;width:36px;min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none}
+.tpl-menu{flex:none}
+body.dragging .tpl-row{transition:transform .18s ease,margin .18s ease}
+.tpl-row.dragging-row{opacity:.96;box-shadow:0 14px 34px rgba(0,0,0,.55);border-color:rgba(163,230,53,.65)}
+@media(prefers-reduced-motion:reduce){body.dragging .tpl-row{transition:none}}
 body.dragging{overflow:hidden;touch-action:none}
 .topbar .iconbtn{font-size:30px;padding:8px 14px;min-width:52px;min-height:52px;color:var(--text)}
 
@@ -298,7 +307,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.9";
+const APP_VERSION="v0.25.0";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1644,13 +1653,33 @@ function templateDetailHTML(id){const t=state.templates.find(x=>x.id===id);if(!t
   '<button class="btn secondary" data-action="edit-template" data-id="'+esc(t.id)+'" style="margin-top:10px">Edit template</button>'+
   '<button class="btn secondary" data-action="edit-template-add" data-id="'+esc(t.id)+'" style="margin-top:10px">+ Add exercise to template</button></div>';}
 let templateDraft=null;
+function tplSetsText(te,e,list){
+  const parts=[];
+  if(te&&Array.isArray(te.sets)&&te.sets.length)
+    parts.push(te.sets.map(x=>prevLabel(x,e?e.type:"weighted")).join(", "));
+  else parts.push(tplSetCount(te)+" "+L(tplSetCount(te)===1?"set":"sets",tplSetCount(te)===1?"подход":"подходов"));
+  const rest=te&&te.rest!=null&&isFinite(+te.rest)?+te.rest:(e&&e.rest!=null&&isFinite(+e.rest)?+e.rest:(state.settings?state.settings.restDefault:null));
+  if(rest!=null&&isFinite(+rest))parts.push(L("rest ","отдых ")+fmtClock(+rest));
+  if(te&&te.group){const mates=(list||[]).filter(x=>x!==te&&x.group===te.group)
+      .map(x=>{const m=exById(x.exerciseId);return m?m.name:"?";});
+    parts.push(L("superset","суперсет")+(mates.length?" "+L("with ","с ")+mates.join(", "):""));}
+  if(e&&e.bodyPart)parts.push(e.bodyPart);
+  if(te&&te.note)parts.push(te.note);
+  return parts.join(" · ");}
+function tplSetsModal(i){const te=templateDraft&&templateDraft.exercises[i];if(!te)return;
+  const e=exById(te.exerciseId),nm=e?e.name:"?";
+  openModal("<h3 data-no-i18n>"+esc(nm)+"</h3><p class='muted'>"+L("Sets count","Количество подходов")+"</p>"+
+   '<div class="row" style="justify-content:center;gap:18px;align-items:center;margin:14px 0"><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1" aria-label="-">−</button><b style="font-size:28px;min-width:44px;text-align:center">'+tplSetCount(te)+'</b><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1" aria-label="+">＋</button></div>'+
+   '<button class="btn" data-action="tpl-sets-done">'+L("Done","Готово")+"</button>");}
 function templateEditHTML(params){if(!templateDraft){const t=params.id?state.templates.find(x=>x.id===params.id):null;
     templateDraft=t?JSON.parse(JSON.stringify(t)):{id:null,name:"",example:false,exercises:[]};}
   const d=templateDraft;
   return '<div class="topbar"><button class="iconbtn" data-action="back"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12H5"/><path d="M11 5l-7 7 7 7"/></svg></button><h1>'+(d.id?"Edit":"New")+' template</h1><button class="finishbtn" data-action="save-template">SAVE</button></div><div class="wrap">'+
   '<label class="fl">Name</label><input id="tpl-name" value="'+esc(d.name)+'" placeholder="Template name">'+
   "<h3 class='sec'>Exercises</h3>"+
-  d.exercises.map((te,i)=>{const e=exById(te.exerciseId);return '<div class="card row spread exblock"><button class="dragname" style="text-align:left;flex:1" data-action="open-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'"><b>'+esc(e?e.name:"?")+' ›</b><br><span class="muted">'+tplSetCount(te)+' sets · tap to look inside</span></button><span class="row"><button class="iconbtn" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(e?e.name:"")+'" title="Edit exercise">✎</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1">−</button><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1">＋</button><button class="iconbtn" data-action="tpl-up" data-i="'+i+'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button><button class="iconbtn" data-action="tpl-remove" data-i="'+i+'">✕</button></span></div>';}).join("")+
+  '<p class="muted small">'+L("Long-press a row or drag ☰ to reorder","Долгое нажатие на строку или перетаскивание ☰ — изменить порядок")+'</p>'+
+  d.exercises.map((te,i)=>{const e=exById(te.exerciseId);const nm=e?e.name:"?";
+    return '<div class="card tpl-row exblock" data-tpl-i="'+i+'"><button class="dragname tpl-main" data-action="open-exercise" data-from="template-edit" data-name="'+esc(nm)+'"><span class="tpl-name" data-no-i18n>'+esc(nm)+'</span><span class="tpl-meta">'+esc(tplSetsText(te,e,d.exercises))+'</span></button><span class="dragname tpl-handle" aria-label="'+esc(L("Drag to reorder","Перетащить для изменения порядка"))+'" title="'+esc(L("Drag to reorder","Перетащить для изменения порядка"))+'">☰</span><button class="iconbtn dots tpl-menu" data-action="tpl-menu" data-i="'+i+'" aria-label="'+esc(L("Exercise options","Параметры упражнения"))+'">•••</button></div>';}).join("")+
   '<button class="btn secondary" data-action="tpl-add-exercise">+ Add exercise</button>'+
   '<button class="btn" data-action="save-template" style="margin-top:12px">Save template</button>'+
   (d.id?'<button class="btn danger" data-action="delete-template" data-id="'+esc(d.id)+'" style="margin-top:14px">Delete template</button>':"")+"</div>";}
@@ -3042,6 +3071,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.25.0":["Edit template reworked: compact full-width rows with sets/rest/superset in one long line, long-press or ☰ drag to reorder (others make space), ••• menu for Edit exercise / Sets count / Remove — remove now asks Are you sure?"],
 "v0.24.9":["Profile cards can be reordered in Settings → Dashboard → Profile card order (arrows or long-press drag; reset to default; order saved per profile)"],
 "v0.24.8":["Rest finished: 3 vibrations of 1 second each, then the knock with vibration synced to the two hits"],
 "v0.24.7":["Rest finished: 3 short vibrations, then new clean higher knock (no speedup distortion) with vibration synced to the two hits"],
@@ -3853,10 +3883,11 @@ document.addEventListener("pointerdown",ev=>{
   const timer=setTimeout(()=>{
     dragCtx={block,startY,dy:0,active:true};
     document.querySelectorAll(".exblock").forEach((b,i)=>b.dataset.order=i);
-    block.style.opacity="0.85";block.style.position="relative";block.style.zIndex="50";
-    block.style.boxShadow="0 10px 30px rgba(0,0,0,.5)";block.style.touchAction="none";
+    block.style.opacity="0.96";block.style.position="relative";block.style.zIndex="50";
+    block.style.boxShadow="0 14px 34px rgba(0,0,0,.55)";block.style.touchAction="none";
+    block.style.transform="scale(1.02)";block.classList.add("dragging-row");
     if(navigator.vibrate)navigator.vibrate(30);document.body.classList.add("dragging");
-  },350);
+  },ev.target.closest(".tpl-handle")?60:350);
   dragCtx={block,startY,timer,active:false};
 });
 document.addEventListener("pointermove",ev=>{
@@ -3864,7 +3895,7 @@ document.addEventListener("pointermove",ev=>{
   if(!dragCtx.active){if(Math.abs(ev.clientY-dragCtx.startY)>10){clearTimeout(dragCtx.timer);dragCtx=null;}return;}
   ev.preventDefault();
   dragCtx.dy=ev.clientY-dragCtx.startY;
-  dragCtx.block.style.transform="translateY("+dragCtx.dy+"px)";
+  dragCtx.block.style.transform="translateY("+dragCtx.dy+"px) scale(1.02)";
   const blocks=[...document.querySelectorAll(".exblock")];
   const from=blocks.indexOf(dragCtx.block);
   const r=dragCtx.block.getBoundingClientRect();
@@ -3876,14 +3907,17 @@ document.addEventListener("pointermove",ev=>{
       if(i>from){blocks[i].after(dragCtx.block);dragCtx.startY+=h;}
       else{blocks[i].before(dragCtx.block);dragCtx.startY-=h;}
       dragCtx.dy=ev.clientY-dragCtx.startY;
-      dragCtx.block.style.transform="translateY("+dragCtx.dy+"px)";
+      dragCtx.block.style.transform="translateY("+dragCtx.dy+"px) scale(1.02)";
       break;}}
 });
 document.addEventListener("touchmove",ev=>{if(dragCtx&&dragCtx.active)ev.preventDefault();},{passive:false});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&dragCtx&&dragCtx.active){
+  clearTimeout(dragCtx.timer);dragCtx=null;document.body.classList.remove("dragging");
+  window.__dragJustEnded=Date.now();render();}});
 document.addEventListener("pointercancel",()=>{if(dragCtx){clearTimeout(dragCtx.timer);
   const wasActive=dragCtx.active;
   if(dragCtx.block){dragCtx.block.style.transform="";dragCtx.block.style.opacity="";
-    dragCtx.block.style.zIndex="";dragCtx.block.style.boxShadow="";}
+    dragCtx.block.style.zIndex="";dragCtx.block.style.boxShadow="";dragCtx.block.classList.remove("dragging-row");}
   dragCtx=null;document.body.classList.remove("dragging");
   if(wasActive){window.__dragJustEnded=Date.now();render();} /* DOM may be reordered: back to state order */}});
 document.addEventListener("pointerup",ev=>{
@@ -3892,7 +3926,7 @@ document.addEventListener("pointerup",ev=>{
   if(!ctx.active)return;
   const blocks=[...document.querySelectorAll(".exblock")];
   const order=blocks.map(b=>+b.dataset.order);
-  ctx.block.style.transform="";ctx.block.style.opacity="";ctx.block.style.zIndex="";ctx.block.style.boxShadow="";
+  ctx.block.style.transform="";ctx.block.style.opacity="";ctx.block.style.zIndex="";ctx.block.style.boxShadow="";ctx.block.classList.remove("dragging-row");
   window.__dragJustEnded=Date.now();
   const reorder=arr=>order.map(i=>arr[i]);
   if(view.screen==="live"&&state.live){state.live.exercises=cleanSupersets(reorder(state.live.exercises));
@@ -3991,13 +4025,20 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "delete-template":confirmHandler=()=>{state.templates=state.templates.filter(x=>x.id!==id);templateDraft=null;save();view={tab:"workout",screen:null,params:{}};render();};
       confirmModal("Delete this template?","Delete","");break;
     case "save-template":saveTemplateDraft(false);break;
-    case "tpl-sets":preserveTemplateDraftName();{const te=templateDraft.exercises[+el.dataset.i];
-      if(te)te.sets=Math.max(1,Math.min(10,tplSetCount(te)+(+el.dataset.d)));}render();break;
-    case "tpl-remove":preserveTemplateDraftName();templateDraft.exercises.splice(+el.dataset.i,1);
-      cleanSupersets(templateDraft.exercises);render();break;
-    case "tpl-up":{preserveTemplateDraftName();const i=+el.dataset.i;
-      if(i>0){[templateDraft.exercises[i-1],templateDraft.exercises[i]]=[templateDraft.exercises[i],templateDraft.exercises[i-1]];
-        cleanSupersets(templateDraft.exercises);}render();break;}
+    case "tpl-menu":{preserveTemplateDraftName();const i=+el.dataset.i;
+      const te=templateDraft.exercises[i];const e=te?exById(te.exerciseId):null;const nm=e?e.name:"?";
+      openModal("<h3 data-no-i18n>"+esc(nm)+"</h3>"+
+       '<button class="menuitem" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(nm)+'">'+L("Edit exercise","Изменить упражнение")+"</button>"+
+       '<button class="menuitem" data-action="tpl-sets-menu" data-i="'+i+'">'+L("Sets count","Количество подходов")+" ("+tplSetCount(te)+")</button>"+
+       '<button class="menuitem" data-action="tpl-remove" data-i="'+i+'">'+L("Remove exercise","Убрать упражнение")+"</button>");break;}
+    case "tpl-sets-menu":preserveTemplateDraftName();tplSetsModal(+el.dataset.i);break;
+    case "tpl-sets":preserveTemplateDraftName();{const i=+el.dataset.i;const te=templateDraft.exercises[i];
+      if(te)te.sets=Math.max(1,Math.min(10,tplSetCount(te)+(+el.dataset.d)));tplSetsModal(i);}break;
+    case "tpl-sets-done":closeModal();render();break;
+    case "tpl-remove":{preserveTemplateDraftName();const i=+el.dataset.i;
+      const te=templateDraft.exercises[i];const e=te?exById(te.exerciseId):null;const nm=e?e.name:"?";
+      confirmHandler=()=>{templateDraft.exercises.splice(i,1);cleanSupersets(templateDraft.exercises);render();};
+      confirmModal(L("Remove ","Убрать ")+nm+L(" from template? Are you sure?"," из шаблона? Вы уверены?"),L("Remove","Убрать"),"");break;}
     case "tpl-add-exercise":preserveTemplateDraftName();openPicker("template");break;
     case "open-live":view={tab:"workout",screen:"live",params:{}};render();break;
     case "collapse-live":view={tab:"workout",screen:null,params:{}};render();break;
@@ -4575,7 +4616,7 @@ if(typeof document!=="undefined"&&document.getElementById("app")){window.addEven
         applyLanguage(nodes);},40);});
     __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){}
   applyLanguage();maybeUpdateSplash();});}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
 setTimeout(mondayPrompts,1200);
 if(typeof window!=="undefined"){let __resizeT=null;
   window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}
