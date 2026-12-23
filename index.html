@@ -307,7 +307,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.25.1";
+const APP_VERSION="v0.25.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -876,8 +876,9 @@ function sanitizeState(st){st=st||state;if(!isPlainObj(st))throw new Error(L("Sa
     t.exercises=(Array.isArray(t.exercises)?t.exercises:[]).filter(isPlainObj)
       .filter(ex=>idOk(ex.exerciseId)||(typeof ex.name==="string"&&ex.name))
       .map(ex=>{cleanKeys(ex);return {exerciseId:idOk(ex.exerciseId)?ex.exerciseId:null,
-        name:str(ex.name,500),group:str(ex.group,50),rest:clampFinite(ex.rest,0,3600,null),
-        sets:Array.isArray(ex.sets)?Math.max(1,Math.min(100,ex.sets.length))
+        name:str(ex.name,500),note:str(ex.note,5000),group:str(ex.group,50),rest:clampFinite(ex.rest,0,3600,null),
+        sets:Array.isArray(ex.sets)?ex.sets.slice(0,10).map(cleanSet).filter(Boolean)
+            .map(x=>{delete x.pr;delete x.prKinds;delete x.prCelebrated;delete x.touched;delete x.invalid;delete x.raw;x.done=false;return x;})
           :Math.round(clampFinite(ex.sets,1,100,3))};});});
   /* workouts + live */
   st.workouts=(Array.isArray(st.workouts)?st.workouts:[]).map(cleanWorkout).filter(Boolean);
@@ -1653,10 +1654,68 @@ function templateDetailHTML(id){const t=state.templates.find(x=>x.id===id);if(!t
   '<button class="btn secondary" data-action="edit-template" data-id="'+esc(t.id)+'" style="margin-top:10px">Edit template</button>'+
   '<button class="btn secondary" data-action="edit-template-add" data-id="'+esc(t.id)+'" style="margin-top:10px">+ Add exercise to template</button></div>';}
 let templateDraft=null;
+function tplIsDistanceExercise(e){return !!e&&(e.name==="Ab Wheel"||/cm|distance/i.test(e.unit||""));}
+function tplCleanDetailedSet(x){const c={weight:x&&x.weight!=null?+x.weight:null,
+    reps:x&&x.reps!=null?+x.reps:null,seconds:x&&x.seconds!=null?+x.seconds:null,
+    distance:x&&x.distance!=null?+x.distance:null,rpe:x&&x.rpe!=null?+x.rpe:null,
+    type:["normal","warmup","failure","drop"].indexOf(x&&x.type)>=0?x.type:"normal",done:false};
+  return c;}
+function tplDetailedSets(te){return te&&Array.isArray(te.sets)?te.sets.slice(0,10).map(tplCleanDetailedSet):null;}
+function tplSetLabel(x,type,e){const pre=x&&x.type==="warmup"?"W ":"";
+  if(!x||(!x.reps&&!x.seconds&&!x.distance))return pre+L("blank set","пустой подход");
+  const dist=x.distance?trimNum(x.distance)+" cm":"";
+  if(type==="timed"||(x.seconds&&!x.reps))
+    return pre+(x.weight?"+"+dispWeight(x.weight)+" "+weightUnitLabel()+" × ":"")+(dist?dist+" · ":"")+fmtClock(x.seconds||0);
+  if(type==="bodyweight")
+    return pre+(x.weight?"+"+dispWeight(x.weight)+" "+weightUnitLabel()+(dist?" · ":" × "):"")+(dist?dist+" × ":"")+(x.reps||0)+" reps";
+  return pre+dispWeight(x.weight||0)+" "+weightUnitLabel()+(dist?" · "+dist:"")+" × "+(x.reps||0);}
+function tplResizeSets(te,n){n=Math.max(1,Math.min(10,Math.round(n)||1));
+  if(te&&Array.isArray(te.sets)){const sets=tplDetailedSets(te);
+    while(sets.length>n)sets.pop();
+    while(sets.length<n)sets.push(sets.length?tplCleanDetailedSet(sets[sets.length-1]):blankSet());
+    te.sets=sets;}
+  else if(te)te.sets=n;
+  return te;}
+function tplDetailedFromWorkoutEx(ex){const type=exTypeOf(ex);
+  return (ex.sets||[]).filter(x=>isCountedSet(x,type)||isValidWarmup(x,type))
+    .slice(0,10).map(tplCleanDetailedSet);}
+function tplSetFields(e){const type=e?e.type:"weighted";
+  const fields=["weight",type==="timed"?"seconds":"reps"];
+  if(tplIsDistanceExercise(e))fields.push("distance");
+  return fields;}
+function tplNormalizeDetailedSets(sets,e,prev){const type=e?e.type:"weighted";
+  const fields=tplSetFields(e),out=[];
+  const work={sets:(sets||[]).map(x=>({...x}))};
+  for(let si=0;si<work.sets.length;si++){const src=work.sets[si],c=tplCleanDetailedSet(src);
+    for(const field of fields){
+      if(src.invalid&&src.invalid[field])
+        return {error:field==="reps"?L("Enter whole reps first","Сначала введите целое число повторений")
+          :field==="seconds"?L("Enter time like 1:30","Введите время в формате 1:30")
+          :field==="distance"?L("Enter distance in cm","Введите дистанцию в см")
+          :L("Enter a valid weight","Введите корректный вес")};
+      if(c[field]==null){const ph=placeholderFor(work,si,field,prev,type);
+        if(ph!==""){const parsed=parseSetField(field,ph);if(parsed.valid)c[field]=parsed.value;}}
+    }
+    if(c.weight==null)c.weight=0;
+    if(type==="weighted"&&c.type!=="warmup"&&!(c.weight>0))
+      return {error:L("Enter weight for every set","Введите вес для каждого подхода")};
+    if(!(c.weight>=0))return {error:L("Enter a valid weight","Введите корректный вес")};
+    if(type==="timed"){c.reps=null;
+      if(!(c.seconds>0)||!Number.isInteger(c.seconds))
+        return {error:L("Enter time like 1:30 for every set","Введите время в формате 1:30 для каждого подхода")};}
+    else{c.seconds=null;
+      if(!(c.reps>0)||!Number.isInteger(c.reps))
+        return {error:L("Enter whole reps for every set","Введите целое число повторений для каждого подхода")};}
+    if(fields.indexOf("distance")>=0){if(!(c.distance>0))
+        return {error:L("Enter distance in cm for every set","Введите дистанцию в см для каждого подхода")};}
+    else c.distance=null;
+    out.push(c);work.sets[si]=c; /* filled row drives grey fill below */}
+  if(!out.length)return {error:L("Add at least one set","Добавьте хотя бы один подход")};
+  return {sets:out};}
 function tplSetsText(te,e,list){
   const parts=[];
   if(te&&Array.isArray(te.sets)&&te.sets.length)
-    parts.push(te.sets.map(x=>prevLabel(x,e?e.type:"weighted")).join(", "));
+    parts.push(te.sets.map(x=>tplSetLabel(x,e?e.type:"weighted",e)).join(", "));
   else parts.push(tplSetCount(te)+" "+L(tplSetCount(te)===1?"set":"sets",tplSetCount(te)===1?"подход":"подходов"));
   const rest=te&&te.rest!=null&&isFinite(+te.rest)?+te.rest:(e&&e.rest!=null&&isFinite(+e.rest)?+e.rest:(state.settings?state.settings.restDefault:null));
   if(rest!=null&&isFinite(+rest))parts.push(L("rest ","отдых ")+fmtClock(+rest));
@@ -1671,6 +1730,49 @@ function tplSetsModal(i){const te=templateDraft&&templateDraft.exercises[i];if(!
   openModal("<h3 data-no-i18n>"+esc(nm)+"</h3><p class='muted'>"+L("Sets count","Количество подходов")+"</p>"+
    '<div class="row" style="justify-content:center;gap:18px;align-items:center;margin:14px 0"><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="-1" aria-label="-">−</button><b style="font-size:28px;min-width:44px;text-align:center">'+tplSetCount(te)+'</b><button class="iconbtn" data-action="tpl-sets" data-i="'+i+'" data-d="1" aria-label="+">＋</button></div>'+
    '<button class="btn" data-action="tpl-sets-done">'+L("Done","Готово")+"</button>");}
+let tplSetDraft=null;
+function tplEditSetsModal(i){const te=templateDraft&&templateDraft.exercises[i];if(!te)return;
+  const e=exById(te.exerciseId),nm=e?e.name:"?",type=e?e.type:"weighted";
+  if(!tplSetDraft||tplSetDraft.i!==i){
+    const detailed=tplDetailedSets(te);
+    tplSetDraft={i,sets:detailed&&detailed.length?detailed
+      :Array.from({length:tplSetCount(te)},blankSet),
+      restRaw:te.rest!=null?String(te.rest):(e&&e.rest!=null?String(e.rest):String(state.settings.restDefault||120))};}
+  const prev=previousSets(nm,templateDraft.id,te.exerciseId);
+  const fields=tplSetFields(e);
+  const head=f=>f==="weight"?(type==="weighted"?weightUnitLabel().toUpperCase():"(+"+weightUnitLabel().toUpperCase()+")")
+    :f==="seconds"?"TIME":f==="distance"?"CM":"REPS";
+  const val=(x,f)=>x.raw&&x.raw[f]!=null?x.raw[f]
+    :x[f]==null?"":f==="weight"?dispWeight(x[f]):f==="seconds"?fmtClock(x[f]):String(x[f]);
+  const rows=tplSetDraft.sets.map((x,si)=>{
+    const label=x.type==="warmup"?"W":x.type==="failure"?"F":x.type==="drop"?"D"
+      :String(tplSetDraft.sets.slice(0,si+1).filter(y=>y.type!=="warmup").length);
+    return '<tr><td><button class="setnum '+(x.type==="warmup"?"warm":x.type==="failure"?"fail":x.type==="drop"?"drop":"")+
+      '" data-action="tpl-set-type" data-si="'+si+'" title="'+esc(L("Tap: warmup / normal","Нажмите: разминка / обычный"))+'">'+label+'</button></td>'+
+      fields.map(f=>'<td><input inputmode="'+(f==="reps"?"numeric":"decimal")+'" data-tplset-si="'+si+'" data-field="'+f+
+        '" value="'+esc(val(x,f))+'" placeholder="'+esc(placeholderFor({sets:tplSetDraft.sets},si,f,prev,type))+'"></td>').join("")+
+      '<td><button class="iconbtn" data-action="tpl-set-delete" data-si="'+si+'" aria-label="'+
+        esc(L("Delete set","Удалить подход"))+'" title="'+esc(L("Delete set","Удалить подход"))+'">✕</button></td></tr>';}).join("");
+  openModal("<h3 data-no-i18n>"+esc(nm)+"</h3>"+
+   '<p class="muted small">'+L("Edit sets","Изменить подходы")+" · "+
+     L("grey values fill from the row above / last session on save","серые значения при сохранении берутся из строки выше / прошлой тренировки")+
+     " · "+L("tap set number for warmup","нажмите номер подхода для разминки")+"</p>"+
+   '<table class="sets"><tr><th>'+L("SET","ПОДХОД")+"</th>"+
+     fields.map(f=>"<th>"+head(f)+"</th>").join("")+"<th>✕</th></tr>"+rows+"</table>"+
+   '<button class="addset" data-action="tpl-set-add">'+L("Add set","Добавить подход")+"</button>"+
+   '<label class="fl">'+L("Rest (seconds)","Отдых (секунды)")+'</label>'+
+   '<input id="tpl-set-rest" inputmode="numeric" value="'+esc(tplSetDraft.restRaw)+'">'+
+   '<button class="btn" data-action="tpl-edit-sets-save" style="margin-top:14px">'+L("Save sets","Сохранить подходы")+"</button>"+
+   '<button class="btn secondary" data-action="modal-close" style="margin-top:8px">'+L("Cancel","Отмена")+"</button>",true);}
+function collectTplSetDraft(){if(!tplSetDraft||typeof document==="undefined")return;
+  document.querySelectorAll("input[data-tplset-si]").forEach(inp=>{
+    const si=+inp.dataset.tplsetSi,field=inp.dataset.field,x=tplSetDraft.sets[si];if(!x)return;
+    const parsed=parseSetField(field,inp.value);
+    x[field]=parsed.value;x.invalid=x.invalid||{};x.raw=x.raw||{};
+    if(parsed.valid){delete x.invalid[field];delete x.raw[field];}
+    else{x.invalid[field]=true;x.raw[field]=inp.value;}});
+  const rest=document.querySelector("#tpl-set-rest");
+  if(rest)tplSetDraft.restRaw=rest.value;}
 function templateEditHTML(params){if(!templateDraft){const t=params.id?state.templates.find(x=>x.id===params.id):null;
     templateDraft=t?JSON.parse(JSON.stringify(t)):{id:null,name:"",example:false,exercises:[]};}
   const d=templateDraft;
@@ -1699,7 +1801,7 @@ function saveTemplateDraft(force){if(!templateDraft)return;
       L('" already exists. Save anyway?','» уже существует. Сохранить всё равно?'),
       L("Save anyway","Сохранить всё равно"),"");return;}
   templateDraft.name=name;
-  templateDraft.exercises=cleanSupersets(templateDraft.exercises.map(te=>({...te,sets:tplSetCount(te)})));
+  templateDraft.exercises=cleanSupersets(templateDraft.exercises.map(te=>({...te,sets:Array.isArray(te.sets)?tplDetailedSets(te):tplSetCount(te)})));
   if(templateDraft.id){const i=state.templates.findIndex(x=>x.id===templateDraft.id);
     if(i<0)state.templates.push(templateDraft);else state.templates[i]=templateDraft;}
   else{templateDraft.id=uid();state.templates.push(templateDraft);}
@@ -1719,9 +1821,15 @@ function startFromTemplate(t){const list=[],missing=[];
   for(const te of t.exercises||[]){const e=exById(te.exerciseId);
     if(!e){missing.push(te.exerciseId);continue;}
     const prevCount=previousSets(e.name,t.id,te.exerciseId).filter(x=>x.type!=="warmup").length;
-    const count=Math.max(1,Math.min(10,Math.max(tplSetCount(te),prevCount||0)));
-    list.push({exerciseId:te.exerciseId,name:e.name,note:e.note||"",group:te.group||"",
-      rest:te.rest!=null?te.rest:e.rest,sets:Array.from({length:count},blankSet)});}
+    const detailed=tplDetailedSets(te);
+    let sets;
+    if(detailed&&detailed.length){sets=detailed;
+      const working=sets.filter(x=>x.type!=="warmup").length;
+      while(sets.filter(x=>x.type!=="warmup").length<prevCount&&sets.length<15)sets.push(blankSet());}
+    else{const count=Math.max(1,Math.min(10,Math.max(tplSetCount(te),prevCount||0)));
+      sets=Array.from({length:count},blankSet);}
+    list.push({exerciseId:te.exerciseId,name:e.name,note:te.note!=null?te.note:(e.note||""),group:te.group||"",
+      rest:te.rest!=null?te.rest:e.rest,sets});}
   if(missing.length)toast(missing.length+L(" template exercise(s) missing — skipped"," упражн. шаблона отсутствует — пропущено"));
   if(!list.length){toast(L("Template has no available exercises","В шаблоне нет доступных упражнений"));return;}
   startWorkout(t.name,t.id,list);}
@@ -1806,6 +1914,7 @@ function parseSetField(field,raw){const str=String(raw==null?"":raw).trim();
   if(field==="reps"){if(!/^\d+$/.test(str))return {value:null,valid:false}; /* whole reps only */
     return {value:parseInt(str,10),valid:true};}
   if(field==="seconds"){const v=parseClock(str);return {value:v,valid:v!=null&&v>=0};}
+  if(field==="distance"){const v=num(str);return {value:v,valid:v!=null&&v>=0};}
   return {value:null,valid:false};}
 
 
@@ -2028,9 +2137,9 @@ function finishWorkout(incompleteMode,opts){opts=opts||{};const w=state.live;if(
   state.workouts.sort((a,b)=>a.date<b.date?-1:1);
   let savedTemplateName=null,templateNote="";
   if(w.saveAsTemplate&&!w.editingId){
-    const tplExercises=cleanSupersets(exercises.map(ex=>({exerciseId:ex.exerciseId,
-      sets:ex.sets.filter(s=>isCountedSet(s,exTypeOf(ex))).length,group:ex.group||"",rest:ex.rest}))
-      .filter(te=>te.sets>0&&te.exerciseId));
+    const tplExercises=cleanSupersets(exercises.map(ex=>({exerciseId:ex.exerciseId,note:ex.note||"",
+      sets:tplDetailedFromWorkoutEx(ex),group:ex.group||"",rest:ex.rest}))
+      .filter(te=>te.sets.length>0&&te.exerciseId));
     if(tplExercises.length){
       let tn=((w.saveAsTemplate&&w.saveAsTemplate.name)||w.name||"Workout").trim()||"Workout";
       const base=tn;let n=2;
@@ -2072,6 +2181,10 @@ function templateDiff(w,saved){const t=state.templates.find(x=>x.id===w.template
     if(q&&q.length){const m=q.shift();matchedIdx.push(m.i);x.matched=m;
       if(rawTplSets(m.te)!==x.count)
         lines.push(x.ex.name+": "+rawTplSets(m.te)+" → "+x.count+L(" sets"," подходов"));
+      else if(Array.isArray(m.te.sets)){
+        const pick=a=>JSON.stringify(a.map(y=>[y.weight||0,y.reps||null,y.seconds||null,y.distance||null,y.type||"normal"]));
+        if(pick(tplDetailedSets(m.te))!==pick(tplDetailedFromWorkoutEx(x.ex)))
+          lines.push(x.ex.name+L(": sets updated",": подходы изменены"));}
       if((m.te.group||"")!==(x.ex.group||""))
         lines.push(x.ex.name+L(": superset changed",": суперсет изменён"));
       if(x.ex.restChanged&&m.te.rest!=null&&x.ex.rest!==m.te.rest)
@@ -3071,6 +3184,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.25.2":["Edit template: ••• → Edit sets — set kg/+kg, reps, time or cm per set (warmup tap, add/delete set, rest seconds); starting the template prefills those values, row shows them in one line"],
 "v0.25.1":["Edit template: ••• menu and ☰ drag handle side by side, no longer overlapping"],
 "v0.25.0":["Edit template reworked: compact full-width rows with sets/rest/superset in one long line, long-press or ☰ drag to reorder (others make space), ••• menu for Edit exercise / Sets count / Remove — remove now asks Are you sure?"],
 "v0.24.9":["Profile cards can be reordered in Settings → Dashboard → Profile card order (arrows or long-press drag; reset to default; order saved per profile)"],
@@ -4030,11 +4144,35 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
       const te=templateDraft.exercises[i];const e=te?exById(te.exerciseId):null;const nm=e?e.name:"?";
       openModal("<h3 data-no-i18n>"+esc(nm)+"</h3>"+
        '<button class="menuitem" data-action="edit-exercise" data-from="template-edit" data-name="'+esc(nm)+'">'+L("Edit exercise","Изменить упражнение")+"</button>"+
+       '<button class="menuitem" data-action="tpl-edit-sets" data-i="'+i+'">'+L("Edit sets","Изменить подходы")+"</button>"+
        '<button class="menuitem" data-action="tpl-sets-menu" data-i="'+i+'">'+L("Sets count","Количество подходов")+" ("+tplSetCount(te)+")</button>"+
        '<button class="menuitem" data-action="tpl-remove" data-i="'+i+'">'+L("Remove exercise","Убрать упражнение")+"</button>");break;}
+    case "tpl-edit-sets":preserveTemplateDraftName();tplSetDraft=null;tplEditSetsModal(+el.dataset.i);break;
+    case "tpl-set-add":collectTplSetDraft();
+      if(tplSetDraft.sets.length>=10)toast(L("Maximum 10 sets","Максимум 10 подходов"));
+      else tplSetDraft.sets.push(blankSet());
+      tplEditSetsModal(tplSetDraft.i);break;
+    case "tpl-set-delete":collectTplSetDraft();
+      if(tplSetDraft.sets.length<=1)toast(L("Keep at least one set","Оставьте хотя бы один подход"));
+      else tplSetDraft.sets.splice(+el.dataset.si,1);
+      tplEditSetsModal(tplSetDraft.i);break;
+    case "tpl-set-type":collectTplSetDraft();{const x=tplSetDraft.sets[+el.dataset.si];
+      if(x)x.type=x.type==="warmup"?"normal":"warmup";tplEditSetsModal(tplSetDraft.i);}break;
+    case "tpl-edit-sets-save":{collectTplSetDraft();const i=tplSetDraft.i;
+      const te=templateDraft&&templateDraft.exercises[i];if(!te){closeModal();break;}
+      const e=exById(te.exerciseId);
+      const restRaw=String(tplSetDraft.restRaw||"").trim();
+      const rest=restRaw===""?null:num(restRaw);
+      if(restRaw!==""&&(!(rest>=0)||rest>3600||!Number.isInteger(rest))){
+        toast(L("Rest must be whole seconds, 0–3600","Отдых — целые секунды, 0–3600"));break;}
+      const norm=tplNormalizeDetailedSets(tplSetDraft.sets,e,
+        previousSets(e?e.name:"",templateDraft.id,te.exerciseId));
+      if(norm.error){toast(norm.error);break;}
+      te.sets=norm.sets;te.rest=rest;tplSetDraft=null;closeModal();render();
+      toast(L("Sets saved","Подходы сохранены"));break;}
     case "tpl-sets-menu":preserveTemplateDraftName();tplSetsModal(+el.dataset.i);break;
     case "tpl-sets":preserveTemplateDraftName();{const i=+el.dataset.i;const te=templateDraft.exercises[i];
-      if(te)te.sets=Math.max(1,Math.min(10,tplSetCount(te)+(+el.dataset.d)));tplSetsModal(i);}break;
+      if(te)tplResizeSets(te,tplSetCount(te)+(+el.dataset.d));tplSetsModal(i);}break;
     case "tpl-sets-done":closeModal();render();break;
     case "tpl-remove":{preserveTemplateDraftName();const i=+el.dataset.i;
       const te=templateDraft.exercises[i];const e=te?exById(te.exerciseId):null;const nm=e?e.name:"?";
@@ -4180,15 +4318,16 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
           (queues[te.exerciseId]=queues[te.exerciseId]||[]).push(te);});
         let list=savedW.exercises.map(ex=>{const q=queues[ex.exerciseId];
           const orig=q&&q.length?q.shift():null;
-          return {exerciseId:ex.exerciseId,
-            sets:Math.max(1,Math.min(10,ex.sets.filter(s=>isCountedSet(s,exTypeOf(ex))).length)),
+          return {exerciseId:ex.exerciseId,note:ex.note||"",
+            sets:tplDetailedFromWorkoutEx(ex),
             group:ex.group||"",
             /* rest preserved unless intentionally changed on that exercise */
             rest:ex.restChanged?ex.rest:(orig&&orig.rest!=null?orig.rest:ex.rest)};})
-          .filter(te=>te.sets>0&&te.exerciseId);
+          .filter(te=>te.sets.length>0&&te.exerciseId);
         if(el.dataset.keep&&pend.skipped&&pend.skipped.length){
           const keep=[...pend.skipped].sort((x,y)=>x.index-y.index);
-          for(const k of keep)list.splice(Math.min(k.index,list.length),0,{...k.te,sets:tplSetCount(k.te)});}
+          for(const k of keep)list.splice(Math.min(k.index,list.length),0,
+            {...k.te,sets:Array.isArray(k.te.sets)?tplDetailedSets(k.te):tplSetCount(k.te)});}
         t.exercises=cleanSupersets(list);save();
         toast(L("Template updated","Шаблон обновлён"));}
       else toast(L("Template no longer exists","Шаблон больше не существует"));
@@ -4617,7 +4756,7 @@ if(typeof document!=="undefined"&&document.getElementById("app")){window.addEven
         applyLanguage(nodes);},40);});
     __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){}
   applyLanguage();maybeUpdateSplash();});}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,tplResizeSets,tplNormalizeDetailedSets,tplDetailedFromWorkoutEx,tplDetailedSets,tplEditSetsModal,saveTemplateDraft,getTemplateDraft:()=>templateDraft,setTemplateDraft:v=>{templateDraft=v;},getTplSetDraft:()=>tplSetDraft,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
 setTimeout(mondayPrompts,1200);
 if(typeof window!=="undefined"){let __resizeT=null;
   window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}

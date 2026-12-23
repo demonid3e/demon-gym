@@ -1,4 +1,4 @@
-const CACHE="gym-app-v0.25.1";
+const CACHE="gym-app-v0.25.2";
 const ICON_CACHE="gym-icons-v2";
 /* exercises-db.json is NOT precached: the library is embedded (LIB_ALL),
    so precaching it duplicated ~0.8 MB. Notification icon icon-192.png is. */

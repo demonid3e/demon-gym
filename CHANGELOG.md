@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.2
+- Edit template set editing: ••• menu gains "Edit sets" opening a full sheet like live workout rows — per-set kg (weighted) / +kg (bodyweight, timed), reps, time m:ss (timed) or distance cm (Ab Wheel / cm-unit exercises), tap set number toggles warmup/normal, Add set, ✕ deletes a set (min 1, max 10), rest-seconds field; grey placeholders fill from row above / last session on save, typed invalid (8.5 reps, 1:90 time) rejected with toast; Save writes detailed sets array into the template draft and the row long text lists them (e.g. "60 kg × 8, 60 kg × 6 · rest 2:00"); detailed sets survive Save template, backup/restore sanitising, save-as-template and update-template-from-workout (kept skipped exercises keep theirs); starting a template prefills detailed values (extra blank sets if last session had more working sets, Previous column unchanged); Sets count stepper resizes the detailed array (grow clones last set); Russian strings
+
 ## v0.25.1
 - Edit template: ••• menu and ☰ drag handle side by side (44px each), no longer overlapping
 
