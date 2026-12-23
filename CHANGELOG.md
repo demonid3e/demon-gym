@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.3
+- Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps
+
 ## v0.24.2
 - Muscle balance: push/pull counts primary muscles only (weight 1.0; secondary 0.5 excluded) over 28 days and shows the ratio in the summary; warning threshold stays 1.5× (min 12 primary sets), legs summary unchanged incl. running, bars/glow/other warnings still weighted
 
