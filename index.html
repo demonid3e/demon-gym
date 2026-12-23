@@ -307,7 +307,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.25.3";
+const APP_VERSION="v0.25.4";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -789,6 +789,11 @@ function sanitizeState(st){st=st||state;if(!isPlainObj(st))throw new Error(L("Sa
     x.seconds=x.seconds==null?null:Math.round(clampFinite(x.seconds,0,86400,0));
     x.distance=clampFinite(x.distance,0,100000,null);
     x.rpe=clampFinite(x.rpe,0,10,null);
+    if(x.ph!=null){if(!isPlainObj(x.ph))delete x.ph;
+      else{cleanKeys(x.ph);x.ph={weight:clampFinite(x.ph.weight,0,1000,null),
+        reps:x.ph.reps==null?null:Math.round(clampFinite(x.ph.reps,0,1000,0)),
+        seconds:x.ph.seconds==null?null:Math.round(clampFinite(x.ph.seconds,0,86400,0)),
+        distance:clampFinite(x.ph.distance,0,100000,null)};}}
     if(["normal","warmup","failure","drop"].indexOf(x.type)<0)x.type="normal";
     x.done=x.done==null?true:!!x.done;return x;}; /* missing = old completed set; explicit false = kept incomplete */
   const cleanWorkoutEx=ex=>{if(!isPlainObj(ex))return null;cleanKeys(ex);
@@ -879,7 +884,7 @@ function sanitizeState(st){st=st||state;if(!isPlainObj(st))throw new Error(L("Sa
       .map(ex=>{cleanKeys(ex);return {exerciseId:idOk(ex.exerciseId)?ex.exerciseId:null,
         name:str(ex.name,500),note:str(ex.note,5000),group:str(ex.group,50),rest:clampFinite(ex.rest,0,3600,null),
         sets:Array.isArray(ex.sets)?ex.sets.slice(0,10).map(cleanSet).filter(Boolean)
-            .map(x=>{delete x.pr;delete x.prKinds;delete x.prCelebrated;delete x.touched;delete x.invalid;delete x.raw;x.done=false;return x;})
+            .map(x=>{delete x.pr;delete x.prKinds;delete x.prCelebrated;delete x.touched;delete x.invalid;delete x.raw;delete x.ph;x.done=false;return x;})
           :Math.round(clampFinite(ex.sets,1,100,3))};});});
   /* workouts + live */
   st.workouts=(Array.isArray(st.workouts)?st.workouts:[]).map(cleanWorkout).filter(Boolean);
@@ -1695,8 +1700,14 @@ function tplNormalizeDetailedSets(sets,e,prev){const type=e?e.type:"weighted";
           :field==="seconds"?L("Enter time like 1:30","Введите время в формате 1:30")
           :field==="distance"?L("Enter distance in cm","Введите дистанцию в см")
           :L("Enter a valid weight","Введите корректный вес")};
-      if(c[field]==null){const ph=placeholderFor(work,si,field,prev,type);
-        if(ph!==""){const parsed=parseSetField(field,ph);if(parsed.valid)c[field]=parsed.value;}}
+      if(c[field]==null){/* match displayed grey: this set's own previous-session
+           value first; cascade from row above only when no previous value.
+           (Cascade-first copied the top set 67x6 onto every back-off.) */
+        const pv=(prevForSet(prev,work.sets,si)||{})[field];
+        const okPv=pv!=null&&(field==="weight"?(type==="weighted"?pv>0:pv>=0):pv>0);
+        if(okPv)c[field]=pv;
+        else{const ph=placeholderFor(work,si,field,prev,type);
+          if(ph!==""){const parsed=parseSetField(field,ph);if(parsed.valid)c[field]=parsed.value;}}}
     }
     if(c.weight==null)c.weight=0;
     if(type==="weighted"&&c.type!=="warmup"&&!(c.weight>0))
@@ -1825,7 +1836,10 @@ function startFromTemplate(t){const list=[],missing=[];
     const prevCount=previousSets(e.name,t.id,te.exerciseId).filter(x=>x.type!=="warmup").length;
     const detailed=tplDetailedSets(te);
     let sets;
-    if(detailed&&detailed.length){sets=detailed;
+    if(detailed&&detailed.length){/* template values are grey placeholders per set,
+         not typed values: blank cells, tick fills each set's own placeholder */
+      sets=detailed.map(x=>({...blankSet(),type:x.type,rpe:x.rpe,
+        ph:{weight:x.weight,reps:x.reps,seconds:x.seconds,distance:x.distance}}));
       const working=sets.filter(x=>x.type!=="warmup").length;
       while(sets.filter(x=>x.type!=="warmup").length<prevCount&&sets.length<15)sets.push(blankSet());}
     else{const count=Math.max(1,Math.min(10,Math.max(tplSetCount(te),prevCount||0)));
@@ -1873,7 +1887,7 @@ function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live w
       const swipeOpen=swipedSet&&swipedSet.ei===ei&&swipedSet.si===si;
       html+='<tr class="'+(s.done?"done":"")+'" data-row-ei="'+ei+'" data-row-si="'+si+'"><td><button class="setnum '+(s.type==="warmup"?"warm":s.type==="failure"?"fail":s.type==="drop"?"drop":"")+'" data-action="set-menu" data-ei="'+ei+'" data-si="'+si+'">'+setLabel+(s.rpe?'<span class="rpe">RPE '+trimNum(s.rpe)+"</span>":"")+"</button></td>"+
       '<td class="prev">'+esc(prevLabel(p,type))+"</td>"+
-      '<td><div class="wcell">'+(e&&e.bar?'<button class="qbtn'+((s.weight!=null||greyValue(ex,si,"weight")!=null)?"":" hide")+'" data-action="plate-set" data-ei="'+ei+'" data-si="'+si+'" title="Plates per side">?</button>':"")+'<input inputmode="decimal" data-set-ei="'+ei+'" data-set-si="'+si+'" data-field="weight" value="'+(s.weight==null?"":dispWeight(s.weight))+'" placeholder="'+esc(placeholderFor(ex,si,"weight",prev,type))+'" '+(locked?"disabled":"")+'></div></td>'+
+      '<td><div class="wcell">'+(e&&e.bar?'<button class="qbtn'+((s.weight!=null||(s.ph&&s.ph.weight!=null)||greyValue(ex,si,"weight")!=null)?"":" hide")+'" data-action="plate-set" data-ei="'+ei+'" data-si="'+si+'" title="Plates per side">?</button>':"")+'<input inputmode="decimal" data-set-ei="'+ei+'" data-set-si="'+si+'" data-field="weight" value="'+(s.weight==null?"":dispWeight(s.weight))+'" placeholder="'+esc(placeholderFor(ex,si,"weight",prev,type))+'" '+(locked?"disabled":"")+'></div></td>'+
       (type==="timed"
         ?'<td><div class="wcell">'+(e&&e.useTimer?'<button class="clockbtn" data-action="abs-open" data-ei="'+ei+'" data-si="'+si+'" title="Abs Timer">⏱</button>':"")+'<input inputmode="numeric" data-set-ei="'+ei+'" data-set-si="'+si+'" data-field="seconds" value="'+(s.seconds==null?"":fmtClock(s.seconds))+'" placeholder="'+esc(placeholderFor(ex,si,"seconds",prev,type))+'" '+(locked?"disabled":"")+'></div></td>'
         :'<td><div class="wcell">'+(e&&e.useTimer?'<button class="clockbtn" data-action="abs-open" data-ei="'+ei+'" data-si="'+si+'" title="Abs Timer">⏱</button>':"")+'<input inputmode="numeric" data-set-ei="'+ei+'" data-set-si="'+si+'" data-field="reps" value="'+(s.reps==null?"":s.reps)+'" placeholder="'+esc(placeholderFor(ex,si,"reps",prev,type))+'" '+(locked?"disabled":"")+'></div></td>')+
@@ -1899,9 +1913,10 @@ function placeholderFor(ex,si,field,prev,type){const s=ex.sets[si];
   if(s.invalid&&s.invalid[field]&&s[field]==null)return ""; /* typed invalid: no grey fill until corrected */
   const fmt=v=>field==="weight"?dispWeight(v):field==="seconds"?fmtClock(v):String(v);
   const valid=v=>v!=null&&(field==="weight"?(type==="weighted"?v>0:v>=0):v>0);
-  const g=greyValue(ex,si,field);if(valid(g))return fmt(g);
   const p=prevForSet(prev,ex.sets,si);const pv=p?p[field]:null;
-  if(valid(pv))return fmt(pv); /* previous 0 reps / 0 kg weighted never fills */
+  if(valid(pv))return fmt(pv); /* last session that set wins; previous 0 never fills */
+  const own=s.ph?s.ph[field]:null;if(valid(own))return fmt(own); /* template fallback, no last session */
+  const g=greyValue(ex,si,field);if(valid(g))return fmt(g);
   return field==="seconds"?"0:30":"";}
 function propagateField(ex,field){}
 function markSetField(s,field,parsed){/* empty cell = grey propagated value applies on tick;
@@ -2049,11 +2064,12 @@ function tickSet(ei,si){const w=state.live,ex=w.exercises[ei],s=ex.sets[si];cons
   const candidate=(field)=>{
     if(s[field]!=null)return s[field];
     if(s.invalid&&s.invalid[field])return null; /* typed invalid: never silently fill grey */
-    const g=greyValue(ex,si,field);
     const ok=v=>v!=null&&(field==="weight"?(type==="weighted"?v>0:v>=0):v>0);
-    if(ok(g))return g;
     const pv=p?p[field]:null;
-    if(ok(pv))return pv; /* previous 0 never fills */
+    if(ok(pv))return pv; /* last session that set wins; previous 0 never fills */
+    const own=s.ph?s.ph[field]:null;if(ok(own))return own; /* template fallback */
+    const g=greyValue(ex,si,field);
+    if(ok(g))return g;
     if(field==="seconds"&&type==="timed")return 30; /* the 0:30 placeholder fills */
     return null;};
   const weight=candidate("weight");
@@ -2111,7 +2127,7 @@ function finishWorkout(incompleteMode,opts){opts=opts||{};const w=state.live;if(
         if(incompleteMode!=="keep")return s.done&&isValidSet(s,type)||(s.done&&s.type==="warmup"&&isValidWarmup(s,type));
         if(s.done)return isValidSet(s,type)||(s.type==="warmup"&&isValidWarmup(s,type));
         return !!(s.reps||s.seconds||s.weight); /* kept incomplete kept, pure blank dropped */})
-        .map(s=>{const c={...s};delete c.touched;delete c.invalid;
+        .map(s=>{const c={...s};delete c.touched;delete c.invalid;delete c.ph;
           if(type==="timed")c.reps=null;else c.seconds=null; /* clear stale cross-field */
           if(!c.done){delete c.pr;delete c.prKinds;delete c.prCelebrated;}
           return c;});
@@ -3189,6 +3205,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.25.4":["Fix template sets: starting a template shows last session per set as grey placeholders (67x6, 62x11...), tick fills placeholder; template detailed values only as fallback with no last session, never solid-prefilled, progression suggestion still overrides"],
 "v0.25.3":["Edit exercise → Progression: Has top set tick — untick it for exercises with no top set (isolation etc.); suggestion then bases on the first working set and applies to all sets"],
 "v0.25.2":["Edit template: ••• → Edit sets — set kg/+kg, reps, time or cm per set (warmup tap, add/delete set, rest seconds); starting the template prefills those values, row shows them in one line"],
 "v0.25.1":["Edit template: ••• menu and ☰ drag handle side by side, no longer overlapping"],
@@ -4618,7 +4635,7 @@ if(typeof document!=="undefined")document.addEventListener("change",ev=>{if(ev.t
       if(inp===el||inp.value!=="")return;
       inp.placeholder=placeholderFor(ex,+inp.dataset.setSi,field,prev,type);});
     if(field==="weight")document.querySelectorAll('button.qbtn[data-ei="'+el.dataset.setEi+'"]').forEach((b,i)=>{
-      const st=ex.sets[i];if(st)b.classList.toggle("hide",!(st.weight!=null||greyValue(ex,i,"weight")!=null));});
+      const st=ex.sets[i];if(st)b.classList.toggle("hide",!(st.weight!=null||(st.ph&&st.ph.weight!=null)||greyValue(ex,i,"weight")!=null));});
     return;}
   if(el.dataset&&el.dataset.noteEi!=null&&state.live){state.live.exercises[+el.dataset.noteEi].note=el.value;save();return;}
   if(el.dataset&&el.dataset.measureToggle){state.settings.measureOn=state.settings.measureOn||{};state.settings.measureOn[el.dataset.measureToggle]=el.checked;save();render();return;}
@@ -4739,7 +4756,7 @@ if(typeof document!=="undefined")document.addEventListener("input",ev=>{const el
       const si=+inp.dataset.setSi;if(si<=+el.dataset.setSi||inp.value!=="")return;
       inp.placeholder=placeholderFor(ex,si,field,prev,type);});
     if(field==="weight")document.querySelectorAll('button.qbtn[data-ei="'+el.dataset.setEi+'"]').forEach((b,i)=>{
-      const st=ex.sets[i];if(st)b.classList.toggle("hide",!(st.weight!=null||greyValue(ex,i,"weight")!=null));});
+      const st=ex.sets[i];if(st)b.classList.toggle("hide",!(st.weight!=null||(st.ph&&st.ph.weight!=null)||greyValue(ex,i,"weight")!=null));});
     save();return;}
   if(el.id==="history-search"){historyQuery=el.value;historyLimit=60;
     clearTimeout(window.__histSearchT);window.__histSearchT=setTimeout(()=>{

@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.4
+- Fix template detailed sets: starting a template shows empty cells with last session per set as grey placeholders (67x6, 62x11, 62x11, 62x11), tick fills the placeholder; template detailed values are only grey fallback when there is no last session and never solid-prefill or override last-session placeholders; Edit sets save fills grey from that set's previous-session value before cascade; progression suggestion tap-fill still overrides back-off placeholders
+
 ## v0.25.3
 - Edit exercise → Progression gains a "Has top set" tick (stored as progression.hasTop, default on to preserve current behaviour; preserved through duplicate, backup/restore sanitising). Unticked (isolation exercises with no top set): the Apply-to selector is disabled with an explanatory note, the suggestion is based on the first working set instead of the first back-off set, is labelled "All sets", and tap-fill fills every empty working set; stored scope is kept so re-ticking restores top/back-off behaviour. Russian strings
 
