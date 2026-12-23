@@ -298,7 +298,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.8";
+const APP_VERSION="v0.24.9";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -693,12 +693,36 @@ const MEASURE_DEFS=[["weight","Weight","kg"],["bodyfat","Body fat percentage","%
 const MEASURE_INFO={"weight":{"t":"Weight","tru":"Вес","en":"Use the same scales on a hard, flat floor. Weigh in the morning after the toilet, before eating or drinking, in the same clothing (or none). Stand still, weight even on both feet.","ru":"Используйте одни и те же весы на твёрдом ровном полу. Взвешивайтесь утром после туалета, до еды и питья, в одной и той же одежде (или без неё). Стойте неподвижно, вес равномерно на обеих ногах."},"bodyfat":{"t":"Body fat percentage","tru":"Процент жира","en":"Use the same method and device every time (calipers or BIA scales), at the same time of day — morning is best. Be normally hydrated, and not straight after training, food or alcohol. The trend matters more than the absolute number.","ru":"Используйте один и тот же метод и прибор (калипер или весы с биоимпедансом) в одно и то же время дня — лучше утром. Нормальная гидратация, не сразу после тренировки, еды или алкоголя. Важнее тренд, а не абсолютное число."},"calories":{"t":"Caloric intake","tru":"Потребление калорий","en":"Record the total kcal eaten that day. Log everything, including drinks, oils, sauces and snacks, using the same app/database each time so entries stay comparable.","ru":"Записывайте суммарные ккал за день. Учитывайте всё, включая напитки, масла, соусы и перекусы, и используйте одно и то же приложение/базу, чтобы записи были сравнимы."},"neck":{"t":"Neck","tru":"Шея","en":"Wrap the tape around the neck just below the Adam's apple, keeping it horizontal. Head straight, shoulders relaxed, do not flex the neck.","ru":"Оберните ленту вокруг шеи сразу под кадыком, держите её горизонтально. Голова прямо, плечи расслаблены, шею не напрягайте."},"shoulders":{"t":"Shoulders","tru":"Плечи","en":"Wrap the tape around the widest point of the deltoids with arms relaxed at your sides. Keep the tape level all the way round and measure at the end of a normal breath out. A partner helps to keep it level at the back.","ru":"Оберните ленту вокруг самой широкой части дельт, руки расслаблены по бокам. Лента должна идти ровно по кругу; замеряйте в конце обычного выдоха. Помощник поможет держать ленту ровно сзади."},"chest":{"t":"Chest","tru":"Грудь","en":"Wrap the tape around the fullest part of the chest at nipple line, under the armpits and level across the shoulder blades. Arms relaxed at your sides, measure at the end of a normal exhale — do not puff the chest out.","ru":"Оберните ленту вокруг самой полной части груди на уровне сосков, под мышками и ровно через лопатки. Руки расслаблены по бокам, замер в конце обычного выдоха — грудь не выпячивайте."},"bicepL":{"t":"Left bicep","tru":"Левый бицепс","en":"Measure at the midpoint between the tip of the shoulder and the tip of the elbow, arm hanging relaxed. If you prefer measuring the flexed peak, that is fine too — pick one way, note which, and always use the same. Measure left and right separately.","ru":"Замеряйте в средней точке между кончиком плеча и кончиком локтя, рука висит расслабленно. Можно и на пике напряжённого бицепса — выберите один способ, запишите какой и всегда используйте его. Левую и правую руки замеряйте отдельно."},"bicepR":{"t":"Right bicep","tru":"Правый бицепс","en":"Measure at the midpoint between the tip of the shoulder and the tip of the elbow, arm hanging relaxed. If you prefer measuring the flexed peak, that is fine too — pick one way, note which, and always use the same. Measure left and right separately.","ru":"Замеряйте в средней точке между кончиком плеча и кончиком локтя, рука висит расслабленно. Можно и на пике напряжённого бицепса — выберите один способ, запишите какой и всегда используйте его. Левую и правую руки замеряйте отдельно."},"forearmL":{"t":"Left forearm","tru":"Левое предплечье","en":"Measure around the widest point of the forearm below the elbow, arm hanging relaxed with the hand open and relaxed. Do not clench the fist unless you do it every time.","ru":"Замеряйте вокруг самой широкой части предплечья ниже локтя, рука висит расслабленно, кисть открыта и расслаблена. Кулак не сжимайте, если не делаете так каждый раз."},"forearmR":{"t":"Right forearm","tru":"Правое предплечье","en":"Measure around the widest point of the forearm below the elbow, arm hanging relaxed with the hand open and relaxed. Do not clench the fist unless you do it every time.","ru":"Замеряйте вокруг самой широкой части предплечья ниже локтя, рука висит расслабленно, кисть открыта и расслаблена. Кулак не сжимайте, если не делаете так каждый раз."},"waist":{"t":"Waist","tru":"Талия","en":"Measure at the midpoint between the lowest rib and the top of the hip bone (roughly navel level). Stand relaxed, tape level, at the end of a normal breath out — do not suck the stomach in. Pick one landmark and never switch.","ru":"Замеряйте в средней точке между нижним ребром и верхом тазовой кости (примерно уровень пупка). Стойте расслабленно, лента ровно, в конце обычного выдоха — живот не втягивайте. Выберите один ориентир и никогда его не меняйте."},"hips":{"t":"Hips","tru":"Бёдра (ягодицы)","en":"Wrap the tape around the widest point of the buttocks/glutes with feet together. Keep the tape level at the front and back — check in a mirror.","ru":"Оберните ленту вокруг самой широкой части ягодиц, ноги вместе. Следите, чтобы лента шла ровно спереди и сзади — проверяйте в зеркало."},"thighL":{"t":"Left thigh","tru":"Левое бедро","en":"Measure midway between the hip crease and the top of the kneecap (or just below the glute fold — pick one landmark and keep it). Stand with weight even on both feet, tape level.","ru":"Замеряйте посередине между паховой складкой и верхом коленной чашечки (или сразу под ягодичной складкой — выберите один ориентир и придерживайтесь его). Стойте с весом равномерно на обеих ногах, лента ровно."},"thighR":{"t":"Right thigh","tru":"Правое бедро","en":"Measure midway between the hip crease and the top of the kneecap (or just below the glute fold — pick one landmark and keep it). Stand with weight even on both feet, tape level.","ru":"Замеряйте посередине между паховой складкой и верхом коленной чашечки (или сразу под ягодичной складкой — выберите один ориентир и придерживайтесь его). Стойте с весом равномерно на обеих ногах, лента ровно."},"calfL":{"t":"Left calf","tru":"Левая голень","en":"Measure around the widest point of the calf, standing with weight even on both feet and the tape level.","ru":"Замеряйте вокруг самой широкой части голени, стоя с весом равномерно на обеих ногах, лента ровно."},"calfR":{"t":"Right calf","tru":"Правая голень","en":"Measure around the widest point of the calf, standing with weight even on both feet and the tape level.","ru":"Замеряйте вокруг самой широкой части голени, стоя с весом равномерно на обеих ногах, лента ровно."}};
 const MEASURE_RULE={en:"General rule: measure in the morning after the toilet, before food, on bare skin. Keep the tape level, snug but not denting the skin, body relaxed, at the end of a normal breath out. Measure twice and record the average. Same time, same conditions, every time.",ru:"Общее правило: замеряйте утром после туалета, до еды, по голой коже. Лента ровно, плотно, но не вдавливая кожу; тело расслаблено, в конце обычного выдоха. Замерьте дважды и запишите среднее. Одно и то же время и условия каждый раз."};
 function measureInfoBtn(key){return '<button class="iconbtn" data-action="measure-info" data-key="'+key+'" aria-label="'+L("How to measure","Как измерять")+'" title="'+L("How to measure","Как измерять")+'" style="min-width:44px;min-height:44px;font-size:22px;flex:none">\u24D8</button>';}
+const PROFILE_CARD_DEFS=[
+ ["bodyLoad","Body load","Нагрузка"],
+ ["muscleGroups","Muscle groups / body map","Группы мышц / карта тела"],
+ ["muscleBalance","Muscle balance","Баланс мышц"],
+ ["running","Running","Бег"],
+ ["streaks","Streaks / heatmap","Серии / тепловая карта"],
+ ["dashboard","Dashboard charts","Графики панели"]];
+const PROFILE_ORDER_DEFAULT=PROFILE_CARD_DEFS.map(([id])=>id);
+function sanitizeProfileOrder(v){
+  const known=new Set(PROFILE_ORDER_DEFAULT),seen=new Set(),out=[];
+  if(Array.isArray(v))for(const id of v){
+    if(typeof id==="string"&&known.has(id)&&!seen.has(id)){seen.add(id);out.push(id);}}
+  for(const id of PROFILE_ORDER_DEFAULT)if(!seen.has(id))out.push(id);
+  return out;}
+function profileOrder(){return sanitizeProfileOrder(state&&state.settings&&state.settings.profileOrder);}
+function profileCardLabel(id){const d=PROFILE_CARD_DEFS.find(x=>x[0]===id);
+  return d?L(d[1],d[2]):id;}
+function moveProfileCard(id,dir){
+  if(!state||!state.settings)return false;
+  const order=profileOrder(),i=order.indexOf(id),j=i+(dir<0?-1:1);
+  if(i<0||j<0||j>=order.length)return false;
+  [order[i],order[j]]=[order[j],order[i]];
+  state.settings.profileOrder=order;save();render();return true;}
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
   firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,runPrompt:true,muscleView:"both",bodyModel:"male",glowPulse:true,prCelebration:true,language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
   plates:[{weight:20,count:2},{weight:10,count:2},{weight:5,count:4},{weight:2.5,count:8},{weight:2,count:4},{weight:1,count:4},{weight:1.25,count:6},{weight:0.5,count:4}],
+  profileOrder:[...PROFILE_ORDER_DEFAULT],
   dashboard:[{exercise:"Bench Press (Barbell)",metric:"volume"},{exercise:"Overhead Press (Barbell)",metric:"volume"},{exercise:"Bent Over Row (Barbell)",metric:"volume"}]};}
 
 /* Seed history parsed from Demon's Strong export 15 Dec 2026: 247 workouts, 3636 sets, 43 exercises.
@@ -813,6 +837,7 @@ function sanitizeState(st){st=st||state;if(!isPlainObj(st))throw new Error(L("Sa
   set.dashboard=(Array.isArray(set.dashboard)?set.dashboard:[]).filter(isPlainObj)
     .filter(c=>typeof c.exercise==="string"&&c.exercise)
     .map(c=>({exercise:c.exercise.slice(0,500),metric:["volume","oneRM","maxweight","reps"].indexOf(c.metric)>=0?c.metric:"volume"}));
+  set.profileOrder=sanitizeProfileOrder(set.profileOrder);
   set.profilePinHash=typeof set.profilePinHash==="string"?set.profilePinHash.slice(0,200):"";
   set.profilePinSalt=typeof set.profilePinSalt==="string"?set.profilePinSalt.slice(0,200):"";
   if(typeof set.avatar!=="string"||set.avatar.length>5000000)delete set.avatar;
@@ -2814,7 +2839,8 @@ function maybeRunPrompt(){
     if((state.runs||[]).some(r=>runWeekOf(r)===lastWeek))return false;
     openRunModal(null,true);return true;
   }catch(e){return false;}}
-function bodyLoadCardHTML(){const bl=bodyLoad();
+function profileCardParts(){const bl=bodyLoad();
+  const parts={bodyLoad:"",muscleGroups:"",muscleBalance:"",running:""};
   const cols=["","#4ade80","#a3e635","#facc15","#fb923c","#f87171"];
   let html;
   if(!bl){ /* no counted training (or only 0 km / warmups): no grade at all */
@@ -2838,6 +2864,7 @@ function bodyLoadCardHTML(){const bl=bodyLoad();
      '<div class="muted small" style="margin-top:6px">'+
      L("EWMA 7d vs 28d (Williams 2017). 0.8–1.3 sweet spot, above 1.5 spike. Capacity grows with consistent training, so the same workout scores lower over time.",
        "EWMA 7 дн. против 28 дн. (Williams 2017). 0,8–1,3 — оптимум, выше 1,5 — всплеск. Ёмкость растёт с регулярными тренировками, поэтому та же тренировка со временем оценивается ниже.")+'</div></div>';}
+  parts.bodyLoad=html;
   const ms=muscleSummary(7);const ms35=muscleSummary(35);
   const run7=runGroupSets(7),run35=runGroupSets(35);
   /* combined 35d includes run-only groups even with no strength at all */
@@ -2858,7 +2885,7 @@ function bodyLoadCardHTML(){const bl=bodyLoad();
       base[bp]=muscleBaseline(cur,v.sets,weeksPresent);});
     const ratio=(bp,sets)=>sets/(base[bp]||sets||1);
     const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
-    html+='<div class="card"><b style="font-size:18px">'+L("Muscle groups · last 7 days","Группы мышц · за 7 дней")+'</b>'+
+    parts.muscleGroups='<div class="card"><b style="font-size:18px">'+L("Muscle groups · last 7 days","Группы мышц · за 7 дней")+'</b>'+
      '<div class="muted small">'+L("Bar = sets vs your busiest group · colour vs your typical week: green low, lime normal, yellow +10%, orange +30%, red +60% spike",
        "Полоса — подходы относительно самой загруженной группы · цвет — относительно обычной недели: зелёный мало, салатовый норма, жёлтый +10%, оранжевый +30%, красный +60% всплеск")+'</div>'+
      (state.settings.muscleView!=="bars"?bodyMapHTML(ms.map(([bp,v])=>[bp,{sets:v.combined}]),base):"")+
@@ -2874,11 +2901,13 @@ function bodyLoadCardHTML(){const bl=bodyLoad();
     const ms28Map={};muscleSummary(28).forEach(([bp,v])=>ms28Map[bp]={sets:v.sets,vol:v.vol});
     MUSCLE_GROUPS.forEach(bp=>{if(!ms28Map[bp])ms28Map[bp]={sets:0,vol:0};
       ms28Map[bp].sets+=run28.sets[bp]||0;});
-    html+=muscleBalanceHTML(ms.map(([bp,v])=>[bp,{sets:v.combined,vol:v.vol}]),ms35c,run7.sets,
+    parts.muscleBalance=muscleBalanceHTML(ms.map(([bp,v])=>[bp,{sets:v.combined,vol:v.vol}]),ms35c,run7.sets,
     {weeksPresent,strengthSets,strengthLegs,runKm:run7.km,
      ms28:Object.entries(ms28Map),run28:run28.sets});}
-  html+=runningCardHTML();
-  return html;}
+  parts.running=runningCardHTML();
+  return parts;}
+function bodyLoadCardHTML(){const p=profileCardParts();
+  return p.bodyLoad+p.muscleGroups+p.muscleBalance+p.running;}
 function measureReminderDue(){
   try{
    const st=state.settings;if(!st.measureReminderOn)return false;
@@ -3013,6 +3042,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.24.9":["Profile cards can be reordered in Settings → Dashboard → Profile card order (arrows or long-press drag; reset to default; order saved per profile)"],
 "v0.24.8":["Rest finished: 3 vibrations of 1 second each, then the knock with vibration synced to the two hits"],
 "v0.24.7":["Rest finished: 3 short vibrations, then new clean higher knock (no speedup distortion) with vibration synced to the two hits"],
 "v0.24.6":["Muscle balance push-pull bar: lime threshold marks at 40%/60% (1.5× imbalance) with safe-zone band — boundary inside the lime zone = balanced, crossed mark turns red"],
@@ -3171,6 +3201,24 @@ function maybeUpdateSplash(){
     '<button class="btn" data-action="modal-close" style="width:100%">OK</button></div>',false,true,{splash:true});
 }
 
+function profileOrderSettingsHTML(){
+  const order=profileOrder();
+  return '<h4 class="sec" style="margin:16px 0 4px">'+L("Profile card order","Порядок карточек профиля")+'</h4>'+
+   '<p class="muted small" style="margin:0 0 8px">'+
+   L("Use the arrows, or long-press ☰ and drag. The profile header stays at the top.",
+     "Используйте стрелки или удерживайте ☰ и перетаскивайте. Заголовок профиля остаётся сверху.")+'</p>'+
+   order.map((id,i)=>'<div class="card exblock profile-order-row" data-profile-card="'+id+'" '+
+    'style="display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:8px">'+
+    '<span class="dragname" style="flex:1;min-height:44px;display:flex;align-items:center;gap:10px;cursor:grab;touch-action:pan-y">'+
+    '<span aria-hidden="true" style="font-size:20px">☰</span><b>'+esc(profileCardLabel(id))+'</b></span>'+
+    '<button class="iconbtn" data-action="profile-card-up" data-id="'+id+'" '+(i===0?"disabled ":"")+
+    'aria-label="'+esc(L("Move up: ","Выше: ")+profileCardLabel(id))+'" title="'+L("Move up","Выше")+'" '+
+    'style="min-width:44px;min-height:44px;font-size:20px">↑</button>'+
+    '<button class="iconbtn" data-action="profile-card-down" data-id="'+id+'" '+(i===order.length-1?"disabled ":"")+
+    'aria-label="'+esc(L("Move down: ","Ниже: ")+profileCardLabel(id))+'" title="'+L("Move down","Ниже")+'" '+
+    'style="min-width:44px;min-height:44px;font-size:20px">↓</button></div>').join("")+
+   '<button class="btn secondary" data-action="profile-order-reset" style="min-height:44px">'+
+   L("Reset to default order","Сбросить порядок")+'</button>';}
 function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class="iconbtn" data-action="open-settings">⚙</button></div><div class="wrap">'+
   '<div class="profilehead"><span class="avatarwrap"><span class="avatar">'+
     (state.settings.avatar?'<img src="\'+esc(state.settings.avatar)+\'" alt="">':esc(state.settings.name.charAt(0)))+
@@ -3179,9 +3227,14 @@ function profileHTML(){return '<div class="topbar"><h1>Profile</h1><button class
     '<div class="pstats"><span class="chip">'+state.workouts.length+' workouts</span>'+
     '<span class="chip">'+state.exercises.filter(e=>!e.archived).length+' exercises</span></div></span></div>'+
     '<input type="file" id="avatar-file" accept="image/*" style="display:none">'+
-  bodyLoadCardHTML()+streakCardHTML()+'<div class="row spread"><h3 class="sec">Dashboard</h3><button class="iconbtn blue" data-action="add-dashboard-card">＋</button></div>'+
-  state.settings.dashboard.map((c,i)=>'<div class="card"><div class="row spread"><span><b style="font-size:18px">'+esc(c.exercise)+'</b><br><span class="muted small">'+METRIC_LABEL[c.metric]+'</span></span><button class="dots" style="position:static" data-action="remove-dashboard-card" data-i="'+i+'">•••</button></div>'+
-    chartCanvas("dash"+i,dashboardPoints(c),{trend:true})+"</div>").join("")+"</div>";}
+  profileCardsHTML()+"</div>";}
+function profileCardsHTML(){
+  const parts=profileCardParts();
+  parts.streaks=streakCardHTML();
+  parts.dashboard='<div class="row spread"><h3 class="sec">Dashboard</h3><button class="iconbtn blue" data-action="add-dashboard-card">＋</button></div>'+
+   state.settings.dashboard.map((c,i)=>'<div class="card"><div class="row spread"><span><b style="font-size:18px">'+esc(c.exercise)+'</b><br><span class="muted small">'+METRIC_LABEL[c.metric]+'</span></span><button class="dots" style="position:static" data-action="remove-dashboard-card" data-i="'+i+'">•••</button></div>'+
+    chartCanvas("dash"+i,dashboardPoints(c),{trend:true})+"</div>").join("");
+  return profileOrder().map(id=>parts[id]||"").join("");}
 /* ---------- Settings ---------- */
 
 /* Profiles: local login (name + optional PIN), separate data per profile.
@@ -3765,6 +3818,7 @@ function settingsHTML(){const s=state.settings;
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
   sel("xrmFormula","xRM Formula",[["hybrid","Hybrid"],["epley","Epley"],["brzycki","Brzycki"]])+
   "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+sel("bodyModel","Body model",[["male","Male"],["female","Female"]])+'<div class="switchrow"><span>Animated glow</span><input type="checkbox" class="sw" data-setting="glowPulse" '+(s.glowPulse!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>Muscle balance warnings</span><input type="checkbox" class="sw" data-setting="balanceWarnings" '+(s.balanceWarnings!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>PR celebration</span><input type="checkbox" class="sw" data-setting="prCelebration" '+(s.prCelebration!==false?"checked":"")+'></div>'+
+  profileOrderSettingsHTML()+
   "<h3 class='sec'>Measurements</h3>"+MEASURE_DEFS.map(([k,l])=>'<div class="switchrow"><span>'+l+'</span><input type="checkbox" class="sw" data-measure-toggle="'+k+'" '+(measureOn(k)?"checked":"")+'></div>').join("")+
   "<h3 class='sec'>Reminders</h3>"+'<div class="switchrow"><span>Monday weigh-in prompt</span><input type="checkbox" class="sw" data-setting="weightPrompt" '+(s.weightPrompt!==false?"checked":"")+'></div>'+
   '<div class="switchrow"><span>'+L("Weekly running check-in","Еженедельный вопрос о беге")+'</span><input type="checkbox" class="sw" data-setting="runPrompt" '+(s.runPrompt!==false?"checked":"")+'></div>'+
@@ -3847,6 +3901,10 @@ document.addEventListener("pointerup",ev=>{
     persistRest();save();render();}
   else if(view.screen==="template-edit"&&templateDraft){preserveTemplateDraftName();
     templateDraft.exercises=cleanSupersets(reorder(templateDraft.exercises));render();}
+  else if(view.screen==="settings"&&ctx.block.dataset.profileCard){
+    const ids=blocks.map(b=>b.dataset.profileCard).filter(Boolean);
+    if(ids.length){state.settings.profileOrder=sanitizeProfileOrder(ids);save();}
+    render();}
 });
 document.addEventListener("click",ev=>{const mb=ev.target.closest(".ex-muscle-btn");
   if(mb){document.querySelectorAll('.ex-muscle-btn[data-g="'+mb.dataset.g+'"]').forEach(b=>{b.dataset.sel="0";b.style.background="rgba(255,255,255,.06)";b.style.color="inherit";});
@@ -4245,6 +4303,10 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "export-raw":download("gym-app-raw-recovery.json",window.__recoveryRaw||"{}","application/json");break;
     case "change-avatar":document.getElementById("avatar-file").click();break;
     case "open-settings":view={tab:"profile",screen:"settings",params:{}};render();break;
+    case "profile-card-up":moveProfileCard(id,-1);break;
+    case "profile-card-down":moveProfileCard(id,1);break;
+    case "profile-order-reset":state.settings.profileOrder=[...PROFILE_ORDER_DEFAULT];save();render();
+      toast(L("Profile card order reset","Порядок карточек профиля сброшен"));break;
     case "add-dashboard-card":openPicker("dashboard");break;
     case "dashboard-metric":state.settings.dashboard.push({exercise:el.dataset.name,metric:el.dataset.metric});save();closeModal();render();break;
     case "remove-dashboard-card":confirmHandler=()=>{state.settings.dashboard.splice(+el.dataset.i,1);save();render();};
@@ -4513,7 +4575,7 @@ if(typeof document!=="undefined"&&document.getElementById("app")){window.addEven
         applyLanguage(nodes);},40);});
     __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){}
   applyLanguage();maybeUpdateSplash();});}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
 setTimeout(mondayPrompts,1200);
 if(typeof window!=="undefined"){let __resizeT=null;
   window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}

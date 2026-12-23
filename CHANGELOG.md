@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.9
+- Profile card reordering: Settings → Dashboard → Profile card order lists Body load, Muscle groups / body map, Muscle balance, Running, Streaks / heatmap and Dashboard charts with 44px up/down buttons and long-press drag (☰); Reset to default order; order stored per profile in settings.profileOrder (sanitised on restore/import: unknown dropped, missing appended), header fixed at top, hidden-by-toggle cards keep their place
+
 ## v0.24.8
 - Rest finished pre-vibrations now 1 second each: [1000, 200, 1000, 200, 1000], knock after 3.6s with synced [180, 70, 180]; sound/vibrate settings independent, pending knock cancelled on restart/skip/finish
 
