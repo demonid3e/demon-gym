@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.1
+- Edit template: ••• menu and ☰ drag handle side by side (44px each), no longer overlapping
+
 ## v0.25.0
 - Edit workout template reworked: compact full-width rows (exercise name one line, long sets/rest/superset/body-part text underneath), +/-/arrow/pencil/X row buttons removed; long-press row or drag ☰ lifts the row (scale/shadow) and other rows make space as it moves, drop settles order in draft, Escape/pointer-cancel restores; ••• menu per row with Edit exercise, Sets count stepper modal and Remove exercise; Remove now confirms "Remove <name> from template? Are you sure?" instead of deleting instantly; Russian strings
 
