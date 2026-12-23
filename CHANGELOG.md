@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.81
+- Weekly running load: Monday check-in asks total km + average pace (or add/edit/delete manually on the Profile Running card; toggle in Settings → Reminders). Run load is a separate layer added on top of strength — equivalent leg sets per km by pace (easy >6:30/km 0.6, steady 5:45–6:30 0.8, tempo <5:45 1.0, no pace = easy), split Legs 1.0 / Glutes 0.5 / Calves 0.5, shown as a striped segment on the muscle bars with combined % vs 4-week average, body-map glow and muscle-balance legs; body load adds equivSets × 0.15 with a Strength · Running breakdown. Strength calculation and numbers unchanged; deleting the run entry restores strength-only
+
 ## v0.23.80
 - Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (step, target reps / rep range, scope — back-off sets only by default so the top set is not suggested); tap the suggestion in a workout to fill empty sets
 
