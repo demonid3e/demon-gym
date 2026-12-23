@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.0
+- Full code-review fix release: Abs Timer completion bridge, swipe-delete set fix, cloud backup overwrite guard + deep restore validation/rollback, PR definitions unified + badge revalidation, warmup/blank-set handling, running/muscle baseline fixes, rest persistence/owner, Russian translation performance, modal focus management, Monday prompt chain, SW precache split, notification permission flow
+
 ## v0.23.84
 - PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history
 
