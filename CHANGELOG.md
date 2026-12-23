@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.1
+- Muscle balance: push/pull ratio warning and Push/Pull/Legs summary now use the last 28 days (min 12 push+pull sets, legs incl. running equivalent); legs-neglected, spike, neglected-group and core warnings still use 7 days
+
 ## v0.24.0
 - Full code-review fix release: Abs Timer completion bridge, swipe-delete set fix, cloud backup overwrite guard + deep restore validation/rollback, PR definitions unified + badge revalidation, warmup/blank-set handling, running/muscle baseline fixes, rest persistence/owner, Russian translation performance, modal focus management, Monday prompt chain, SW precache split, notification permission flow
 

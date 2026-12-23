@@ -298,7 +298,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.0";
+const APP_VERSION="v0.24.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2549,6 +2549,22 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
   const push=get("Chest")+get("Shoulders")+get("Triceps");
   const pull=get("Back")+get("Biceps")+get("Forearms");
   const legs=get("Legs")+get("Glutes");
+  /* Push/pull balance is judged over 28 days: one pull-heavy week (or a
+     deload week) should not flag imbalance if the month is even. Legs in
+     the summary are 28-day too, incl. running equivalent. The 7-day
+     warnings below (legs neglected, spike, neglected group, core) keep
+     using the 7-day sets above. */
+  const sets28={};let run28sets=opts.run28||null;
+  if(opts.ms28)opts.ms28.forEach(([bp,v])=>sets28[bp]=v.sets);
+  else{muscleSummary(28).forEach(([bp,v])=>sets28[bp]=v.sets);
+    run28sets=runGroupSets(28).sets;
+    ["Legs","Glutes","Calves"].forEach(g=>sets28[g]=(sets28[g]||0)+(run28sets[g]||0));}
+  if(!run28sets)run28sets=runGroupSets(28).sets;
+  const get28=g=>sets28[g]||0;
+  const push28=get28("Chest")+get28("Shoulders")+get28("Triceps");
+  const pull28=get28("Back")+get28("Biceps")+get28("Forearms");
+  const legs28=get28("Legs")+get28("Glutes");
+  const runLegs28=(run28sets.Legs||0)+(run28sets.Glutes||0);
   const upper=push+pull,total=G.reduce((a,g)=>a+get(g),0);
   const strengthTotal=opts.strengthSets!=null?opts.strengthSets:total;
   const strengthLegs=opts.strengthLegs!=null?opts.strengthLegs:legs;
@@ -2569,9 +2585,9 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
       (legDays!=null&&legDays>10?L(" — last leg session "," — последняя тренировка ног ")+legDays+L(" days ago"," дн. назад"):"")]);
   else if(legDays!=null&&legDays>10&&upper>=6&&!runCoversLegs)
     warns.push(["#fb923c",L("Last leg session ","Последняя тренировка ног ")+legDays+L(" days ago"," дн. назад")]);
-  if(push+pull>=6){const r=pull===0?99:push/pull;
-    if(r>1.5)warns.push(["#facc15",L("Push ","Жимовые ")+fmt(push)+L(" vs pull "," против тяговых ")+fmt(pull)+L(" sets — add pull work"," подходов — добавьте тяговые")]);
-    else if(r<0.67)warns.push(["#facc15",L("Pull ","Тяговые ")+fmt(pull)+L(" vs push "," против жимовых ")+fmt(push)+L(" sets — add push work"," подходов — добавьте жимовые")]);}
+  if(push28+pull28>=12){const r=pull28===0?99:push28/pull28;
+    if(r>1.5)warns.push(["#facc15",L("Push ","Жимовые ")+fmt(push28)+L(" vs pull "," против тяговых ")+fmt(pull28)+L(" sets in 28 days — add pull work"," подходов за 28 дней — добавьте тяговые")]);
+    else if(r<0.67)warns.push(["#facc15",L("Pull ","Тяговые ")+fmt(pull28)+L(" vs push "," против жимовых ")+fmt(push28)+L(" sets in 28 days — add push work"," подходов за 28 дней — добавьте жимовые")]);}
   for(const g of G){const a=avg[g]||0;if(get(g)>=6&&a>=2&&get(g)>a*1.6)
     warns.push(["#fb923c",g+L(" spiking +"," всплеск +")+Math.round((get(g)/a-1)*100)+
       L("% vs your typical week — watch recovery","% к обычной неделе — следите за восстановлением")+
@@ -2586,7 +2602,7 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
   const rows=warns.slice(0,5).map(([c,t])=>'<div style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><span aria-hidden="true" style="flex:none;width:10px;height:10px;border-radius:50%;background:'+c+';margin-top:5px"></span><span><b>'+sev(c)+':</b> '+esc(t)+'</span></div>').join("");
   let body=rows;
   if(!body){
-    if(strengthTotal>=6)
+    if(strengthTotal>=6||push28+pull28>=12)
       body='<div style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><span aria-hidden="true" style="flex:none;width:10px;height:10px;border-radius:50%;background:#4ade80;margin-top:5px"></span><span><b>'+L("OK","Норма")+':</b> '+
         L("Balanced — push/pull and legs in range","Баланс — жимовые/тяговые и ноги в норме")+'</span></div>';
     else if(runKm>0)
@@ -2596,9 +2612,9 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
       body='<div class="muted small" style="margin-top:8px">'+
         L("Not enough data yet — log a few workouts","Пока мало данных — запишите несколько тренировок")+'</div>';}
   return '<div class="card"><b style="font-size:18px">'+L("Muscle balance","Баланс мышц")+'</b>'+
-   '<div class="muted small">'+L("Push ","Жимовые ")+fmt(push)+' · '+L("Pull ","Тяговые ")+fmt(pull)+' · '+L("Legs ","Ноги ")+fmt(legs)+
-   L(" sets"," подходов")+(runLegs>0?' ('+L("incl. ","вкл. ")+fmt(runLegs)+L(" run"," бег")+')':'')+
-   L(" · last 7 days"," · за 7 дней")+'</div>'+body+'</div>';}
+   '<div class="muted small">'+L("Push ","Жимовые ")+fmt(push28)+' · '+L("Pull ","Тяговые ")+fmt(pull28)+' · '+L("Legs ","Ноги ")+fmt(legs28)+
+   L(" sets"," подходов")+(runLegs28>0?' ('+L("incl. ","вкл. ")+fmt(runLegs28)+L(" run"," бег")+')':'')+
+   L(" · last 28 days"," · за 28 дней")+'</div>'+body+'</div>';}
 let runEditId=null,runPromptMode=false;
 function runningCardHTML(){
   const r7=runGroupSets(7);const fmt=n=>Math.round(n*10)/10;
@@ -2738,8 +2754,13 @@ function bodyLoadCardHTML(){const bl=bodyLoad();
       '<div style="height:100%;width:'+(v.sets/max*100)+'%;background:'+col(bp,v.combined)+'"></div>'+
       (v.run>0?'<div style="height:100%;width:'+(v.run/max*100)+'%;background:repeating-linear-gradient(45deg,#22d3ee 0 6px,#0e7490 6px 12px)"></div>':'')+
       '</div></div>').join(""))+'</div>';}
-  if(showMuscles)html+=muscleBalanceHTML(ms.map(([bp,v])=>[bp,{sets:v.combined,vol:v.vol}]),ms35c,run7.sets,
-    {weeksPresent,strengthSets,strengthLegs,runKm:run7.km});
+  if(showMuscles){const run28=runGroupSets(28);
+    const ms28Map={};muscleSummary(28).forEach(([bp,v])=>ms28Map[bp]={sets:v.sets,vol:v.vol});
+    MUSCLE_GROUPS.forEach(bp=>{if(!ms28Map[bp])ms28Map[bp]={sets:0,vol:0};
+      ms28Map[bp].sets+=run28.sets[bp]||0;});
+    html+=muscleBalanceHTML(ms.map(([bp,v])=>[bp,{sets:v.combined,vol:v.vol}]),ms35c,run7.sets,
+    {weeksPresent,strengthSets,strengthLegs,runKm:run7.km,
+     ms28:Object.entries(ms28Map),run28:run28.sets});}
   html+=runningCardHTML();
   return html;}
 function measureReminderDue(){
@@ -2876,7 +2897,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.24.0":["Full code-review fix release: Abs Timer completion, swipe-delete set, backup overwrite guard, deep restore validation, PR definitions unified, warmup/blank handling, running baseline, rest persistence, Russian performance, modal focus, Monday prompt chain, SW precache"],"v0.23.84":["PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history"],"v0.23.83":["Fix running entry dated today not counting in last 7 days"],"v0.23.82":["Monday prompts now chain: weigh-in first, then the weekly running check-in in the same app open, so neither is missed"],
+"v0.24.1":["Muscle balance: push/pull ratio and Push/Pull/Legs summary now judged over the last 28 days (legs-neglected, spike, neglected-group and core warnings still use 7 days)"],"v0.24.0":["Full code-review fix release: Abs Timer completion, swipe-delete set, backup overwrite guard, deep restore validation, PR definitions unified, warmup/blank handling, running baseline, rest persistence, Russian performance, modal focus, Monday prompt chain, SW precache"],"v0.23.84":["PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history"],"v0.23.83":["Fix running entry dated today not counting in last 7 days"],"v0.23.82":["Monday prompts now chain: weigh-in first, then the weekly running check-in in the same app open, so neither is missed"],
 "v0.23.81":["Weekly running load: Monday check-in (km + average pace) or add manually on Profile; run load is added on top of strength as a striped segment on Legs/Glutes/Calves bars, body-map glow and body load — strength numbers unchanged"],
 "v0.23.80":["Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (back-off sets by default, top set untouched); tap the suggestion in a workout to fill empty sets"],
 "v0.23.79":["PR celebration: ticking a set that beats your history shows a banner, chime and PR badge on the set (toggle in Settings → Dashboard)"],"v0.23.78":["Muscle balance warnings on Profile: push/pull, legs, spikes, neglected groups, core (toggle in Settings → Dashboard)"],"v0.23.77":["Rest finished: notification bar stays (tap to return) until next set/workout end"],"v0.23.76":["Template start: set count matches last session if you did more sets"],"v0.23.75":["Keyboard stays open when tapping next KG/reps cell (no re-render on cell change); focus restored after renders"],"v0.23.74":["Fix quiet noise every 30s during rest (silent loop now near-silent)"],"v0.23.73":["Measure graphs: card shown for every toggled measure, hint until 2 entries"],"v0.23.72":["Rest finish knocks another 10% faster"],"v0.23.71":["Empty workout: option to save as new template on finish"],"v0.23.70":["Prevent screen sleep now re-engages after an app update/reload mid-workout and when toggled on in Settings","Returning to workout from rest timer/mini-bar highlights Workout tab"],"v0.23.69":["Tap rest timer countdown to return to workout"],"v0.23.68":["Prevent screen sleep on by default (existing installs switched on once)"],"v0.23.67":["Rest finish knocks 10% faster, vibration matched"],"v0.23.66":["Plate calculator: bar choice auto-saves per exercise and recalculates immediately","Measurements back up automatically a few seconds after you add or delete one (same cloud/local backup as after a workout)"],"v0.23.65":["Fix neon nav icons not showing (missing size CSS)"],"v0.23.64":["Neon outline bottom nav icons (Profile, History, Exercises, Measure)"],"v0.23.63":["Measurement toggles in Settings, graphs on Measure page, measurement reminder by weekday and frequency","Info button next to each measure explaining how to measure it correctly"],
