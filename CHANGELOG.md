@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.6
+- Muscle balance push/pull bar: lime imbalance-threshold ticks at 40% and 60% (1.5× = 60/40 share) with translucent safe-zone band between them, 1.5× labels under the ticks and a small-print legend (EN/RU); boundary inside the lime zone = balanced, a crossed tick turns red; centre white tick unchanged
+
 ## v0.24.5
 - Muscle balance: red/blue push-pull visualiser bar (push left red, pull right blue, widths proportional to 28-day primary sets, centre tick = equal, min 12% visual width, grey empty state, aria-label)
 
