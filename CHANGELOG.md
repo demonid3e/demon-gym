@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.5
+- Muscle balance: red/blue push-pull visualiser bar (push left red, pull right blue, widths proportional to 28-day primary sets, centre tick = equal, min 12% visual width, grey empty state, aria-label)
+
 ## v0.24.4
 - Fix ticking a set with grey propagated values: tapping a grey cell then the tick marked it touched-blank on blur, so the tick refused the weight/reps/time shown on screen ("Enter whole reps first"). Empty cell now fills from the grey propagated/previous value in all exercises (weighted, bodyweight, timed, distance); typed invalid values (8.5 reps, abc) are still rejected and never silently replaced
 

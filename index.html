@@ -298,7 +298,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.4";
+const APP_VERSION="v0.24.5";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2679,10 +2679,27 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
          "× = основные жимовые подходы ÷ основные тяговые за 28 дней. 1,0× = поровну, предупреждение выше 1,5×.")
       :L("Ratio 1.00× = pull and push primary sets are equal over 28 days. Warning above 1.5×. Pull slightly higher is normal.",
          "Соотношение 1,00× = основные тяговые и жимовые подходы за 28 дней поровну. Предупреждение выше 1,5×. Тяговые немного выше — это нормально.");
+  /* Push/pull visualiser: red push left, blue pull right, widths
+     proportional to 28-day primary counts; centre tick = equal.
+     Visual width clamped 12-88% when both sides present so the small
+     side stays visible; labels sit above the bar, never inside it. */
+  const ppTotal=push28+pull28;
+  const ppPushPct=ppTotal>0?push28/ppTotal*100:50;
+  const ppPushW=ppTotal===0?50:(push28===0?0:pull28===0?100:Math.max(12,Math.min(88,ppPushPct)));
+  const ppAria=ppTotal>0
+    ?L("Push ","Жимовые ")+fmt(push28)+L(" sets, pull "," подходов, тяговые ")+fmt(pull28)+L(" sets, ratio "," подходов, соотношение ")+(ppRatio!=null?ppRatio.toFixed(2):"∞")+L(" times, last 28 days","×, за 28 дней")
+    :L("No push/pull sets yet","Жимовых/тяговых подходов пока нет");
+  const ppBar=ppTotal>0
+    ?'<div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px;font-weight:700"><span style="color:#f87171">'+L("Push ","Жимовые ")+fmt(push28)+'</span><span style="color:#60a5fa">'+L("Pull ","Тяговые ")+fmt(pull28)+'</span></div>'+
+     '<div role="img" aria-label="'+esc(ppAria)+'" style="position:relative;display:flex;height:18px;border-radius:9px;overflow:hidden;margin-top:4px;background:#1e293b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)">'+
+     '<div style="width:'+ppPushW+'%;background:linear-gradient(90deg,#991b1b,#ef4444,#f87171);box-shadow:0 0 12px rgba(239,68,68,.65)"></div>'+
+     '<div style="flex:1;background:linear-gradient(90deg,#60a5fa,#3b82f6,#1d4ed8);box-shadow:0 0 12px rgba(59,130,246,.65)"></div>'+
+     '<div aria-hidden="true" style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.85)"></div></div>'
+    :'<div role="img" aria-label="'+esc(ppAria)+'" style="height:18px;border-radius:9px;margin-top:10px;background:#334155;display:flex;align-items:center;justify-content:center;font-size:11px;color:#cbd5e1">'+L("No push/pull sets yet","Жимовых/тяговых подходов пока нет")+'</div>';
   return '<div class="card"><b style="font-size:18px">'+L("Muscle balance","Баланс мышц")+'</b>'+
    '<div class="muted small">'+L("Push ","Жимовые ")+fmt(push28)+' · '+L("Pull ","Тяговые ")+fmt(pull28)+ppRatioTxt+' · '+L("Legs ","Ноги ")+fmt(legs28)+
    L(" sets"," подходов")+(runLegs28>0?' ('+L("incl. ","вкл. ")+fmt(runLegs28)+L(" run"," бег")+')':'')+
-   L(" · last 28 days"," · за 28 дней")+'</div>'+body+
+   L(" · last 28 days"," · за 28 дней")+'</div>'+ppBar+body+
    '<div class="muted small" style="margin-top:6px">'+
    esc(ppExplain)+'</div></div>';}
 let runEditId=null,runPromptMode=false;
@@ -2967,7 +2984,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
-"v0.24.4":["Fix: ticking a set now accepts the grey propagated weight/reps/time shown in the cell (all exercises) — no need to retype it; typed invalid values are still rejected"],"v0.24.3":["Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps"],"v0.24.2":["Muscle balance: push/pull now counts primary muscles only (secondary 0.5 excluded) and shows the ratio, e.g. Pull 145 (1.21×); warning still at 1.5× over 28 days, legs summary unchanged incl. running"],
+"v0.24.5":["Muscle balance: red/blue push-pull bar — push left, pull right, bigger side covers more of the line, centre tick = equal (28-day primary sets)"],"v0.24.4":["Fix: ticking a set now accepts the grey propagated weight/reps/time shown in the cell (all exercises) — no need to retype it; typed invalid values are still rejected"],"v0.24.3":["Bodyweight load % per exercise (push-up 64%, dip 90%, pull-up 100%) for volume/load; no est. 1RM for bodyweight or sets over 12 reps"],"v0.24.2":["Muscle balance: push/pull now counts primary muscles only (secondary 0.5 excluded) and shows the ratio, e.g. Pull 145 (1.21×); warning still at 1.5× over 28 days, legs summary unchanged incl. running"],
 "v0.24.1":["Muscle balance: push/pull ratio and Push/Pull/Legs summary now judged over the last 28 days (legs-neglected, spike, neglected-group and core warnings still use 7 days)"],"v0.24.0":["Full code-review fix release: Abs Timer completion, swipe-delete set, backup overwrite guard, deep restore validation, PR definitions unified, warmup/blank handling, running baseline, rest persistence, Russian performance, modal focus, Monday prompt chain, SW precache"],"v0.23.84":["PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history"],"v0.23.83":["Fix running entry dated today not counting in last 7 days"],"v0.23.82":["Monday prompts now chain: weigh-in first, then the weekly running check-in in the same app open, so neither is missed"],
 "v0.23.81":["Weekly running load: Monday check-in (km + average pace) or add manually on Profile; run load is added on top of strength as a striped segment on Legs/Glutes/Calves bars, body-map glow and body load — strength numbers unchanged"],
 "v0.23.80":["Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (back-off sets by default, top set untouched); tap the suggestion in a workout to fill empty sets"],
