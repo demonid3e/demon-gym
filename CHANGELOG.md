@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.23.84
+- PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history
+
 ## v0.23.83
 - Fix running entry dated today not counting in last 7 days
 
