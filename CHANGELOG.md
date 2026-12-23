@@ -1,5 +1,14 @@
 # The Gym — Changelog
 
+## v0.23.80
+- Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (step, target reps / rep range, scope — back-off sets only by default so the top set is not suggested); tap the suggestion in a workout to fill empty sets
+
+## v0.23.79
+- PR celebration: ticking a set that beats your history (heaviest weight, best est. 1RM, most reps, longest time) shows a banner + chime + vibration and marks the set with a PR badge in live workout and history; toggle in Settings → Dashboard
+
+## v0.23.78
+- Muscle balance warnings on Profile: push/pull, legs, spikes, neglected groups, core (toggle in Settings → Dashboard)
+
 ## v0.23.77
 - Rest finished: notification bar stays (tap to return) until next set/workout end
 
