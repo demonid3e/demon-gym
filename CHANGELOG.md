@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.24.2
+- Muscle balance: push/pull counts primary muscles only (weight 1.0; secondary 0.5 excluded) over 28 days and shows the ratio in the summary; warning threshold stays 1.5× (min 12 primary sets), legs summary unchanged incl. running, bars/glow/other warnings still weighted
+
 ## v0.24.1
 - Muscle balance: push/pull ratio warning and Push/Pull/Legs summary now use the last 28 days (min 12 push+pull sets, legs incl. running equivalent); legs-neglected, spike, neglected-group and core warnings still use 7 days
 

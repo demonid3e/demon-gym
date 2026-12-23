@@ -298,7 +298,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.24.1";
+const APP_VERSION="v0.24.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2539,6 +2539,23 @@ function muscleBaseline(current,total35,weeksPresent){
   else base=(weeksPresent||0)===0?(current||0):0;
   /* floor: at least 2 sets, and at least current/4 (caps display at +300%) */
   return Math.max(base,2,(current||0)/4);}
+/* Push/pull balance counts PRIMARY muscles only (weight 1.0): secondary
+   0.5 credit (rows -> biceps/forearms, bench -> triceps/shoulders) inflates
+   both sides unevenly and made the ratio hard to read. Bars/glow and the
+   other balance warnings keep the weighted sets. */
+function primaryPushPullSets(days){const today=todayStr();
+  const since=addDaysStr(today,-((days||28)-1));let push=0,pull=0;
+  const PUSH=["Chest","Shoulders","Triceps"],PULL=["Back","Biceps","Forearms"];
+  for(const w of state.workouts){const d=dayStrOf(w.date);
+    if(d<since||d>today)continue;
+    for(const ex of w.exercises||[]){const e=ex.exerciseId?exById(ex.exerciseId):exByName(ex.name);
+      const type=exTypeOf(ex);const counted=(ex.sets||[]).filter(s=>isCountedSet(s,type)).length;
+      if(!counted)continue;
+      for(const [bp,wt] of muscleParts(e,ex)){
+        if(Math.max(0,Math.min(1,+wt||0))<0.999)continue; /* primary only */
+        if(PUSH.includes(bp))push+=counted;
+        else if(PULL.includes(bp))pull+=counted;}}}
+  return {push,pull};}
 function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
   if(state.settings.balanceWarnings===false)return "";
   const sets={};ms.forEach(([bp,v])=>sets[bp]=v.sets);
@@ -2561,8 +2578,10 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
     ["Legs","Glutes","Calves"].forEach(g=>sets28[g]=(sets28[g]||0)+(run28sets[g]||0));}
   if(!run28sets)run28sets=runGroupSets(28).sets;
   const get28=g=>sets28[g]||0;
-  const push28=get28("Chest")+get28("Shoulders")+get28("Triceps");
-  const pull28=get28("Back")+get28("Biceps")+get28("Forearms");
+  /* push/pull: primary-muscle sets only (see primaryPushPullSets);
+     legs summary below stays weighted + running equivalent */
+  const pp28=opts.primary28||primaryPushPullSets(28);
+  const push28=pp28.push,pull28=pp28.pull;
   const legs28=get28("Legs")+get28("Glutes");
   const runLegs28=(run28sets.Legs||0)+(run28sets.Glutes||0);
   const upper=push+pull,total=G.reduce((a,g)=>a+get(g),0);
@@ -2611,10 +2630,28 @@ function muscleBalanceHTML(ms,ms35,runSets,opts){opts=opts||{};
     else
       body='<div class="muted small" style="margin-top:8px">'+
         L("Not enough data yet — log a few workouts","Пока мало данных — запишите несколько тренировок")+'</div>';}
+  const ppRatio=(push28>0&&pull28>0)?Math.max(push28,pull28)/Math.min(push28,pull28):null;
+  const ppRatioTxt=ppRatio!=null?' ('+ppRatio.toFixed(2)+'×)':(push28+pull28>0?' (∞×)':'');
+  const ppExplain=ppRatio==null
+    ?(push28+pull28>0
+      ?L("Ratio ∞× = only one side has primary sets in 28 days. Warning above 1.5×.",
+         "Соотношение ∞× = за 28 дней основные подходы есть только с одной стороны. Предупреждение выше 1,5×.")
+      :L("No push/pull primary sets in 28 days yet — ratio will appear here. 1.0× = equal, warning above 1.5×.",
+         "За 28 дней основных жимовых/тяговых подходов пока нет — соотношение появится здесь. 1,0× = поровну, предупреждение выше 1,5×."))
+    :pull28>push28
+      ?L("Ratio ","Соотношение ")+ppRatio.toFixed(2)+L("× = pull primary sets ÷ push primary sets over 28 days. 1.0× = equal, warning above 1.5×. Pull slightly higher is normal.",
+         "× = основные тяговые подходы ÷ основные жимовые за 28 дней. 1,0× = поровну, предупреждение выше 1,5×. Тяговые немного выше — это нормально.")
+      :push28>pull28
+      ?L("Ratio ","Соотношение ")+ppRatio.toFixed(2)+L("× = push primary sets ÷ pull primary sets over 28 days. 1.0× = equal, warning above 1.5×.",
+         "× = основные жимовые подходы ÷ основные тяговые за 28 дней. 1,0× = поровну, предупреждение выше 1,5×.")
+      :L("Ratio 1.00× = pull and push primary sets are equal over 28 days. Warning above 1.5×. Pull slightly higher is normal.",
+         "Соотношение 1,00× = основные тяговые и жимовые подходы за 28 дней поровну. Предупреждение выше 1,5×. Тяговые немного выше — это нормально.");
   return '<div class="card"><b style="font-size:18px">'+L("Muscle balance","Баланс мышц")+'</b>'+
-   '<div class="muted small">'+L("Push ","Жимовые ")+fmt(push28)+' · '+L("Pull ","Тяговые ")+fmt(pull28)+' · '+L("Legs ","Ноги ")+fmt(legs28)+
+   '<div class="muted small">'+L("Push ","Жимовые ")+fmt(push28)+' · '+L("Pull ","Тяговые ")+fmt(pull28)+ppRatioTxt+' · '+L("Legs ","Ноги ")+fmt(legs28)+
    L(" sets"," подходов")+(runLegs28>0?' ('+L("incl. ","вкл. ")+fmt(runLegs28)+L(" run"," бег")+')':'')+
-   L(" · last 28 days"," · за 28 дней")+'</div>'+body+'</div>';}
+   L(" · last 28 days"," · за 28 дней")+'</div>'+body+
+   '<div class="muted small" style="margin-top:6px">'+
+   esc(ppExplain)+'</div></div>';}
 let runEditId=null,runPromptMode=false;
 function runningCardHTML(){
   const r7=runGroupSets(7);const fmt=n=>Math.round(n*10)/10;
@@ -2897,6 +2934,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.24.2":["Muscle balance: push/pull now counts primary muscles only (secondary 0.5 excluded) and shows the ratio, e.g. Pull 145 (1.21×); warning still at 1.5× over 28 days, legs summary unchanged incl. running"],
 "v0.24.1":["Muscle balance: push/pull ratio and Push/Pull/Legs summary now judged over the last 28 days (legs-neglected, spike, neglected-group and core warnings still use 7 days)"],"v0.24.0":["Full code-review fix release: Abs Timer completion, swipe-delete set, backup overwrite guard, deep restore validation, PR definitions unified, warmup/blank handling, running baseline, rest persistence, Russian performance, modal focus, Monday prompt chain, SW precache"],"v0.23.84":["PRs in History/live/share now explain themselves: max weight, max reps, best est. 1RM, max set volume (new PR kind), longest time; old PRs derived from history"],"v0.23.83":["Fix running entry dated today not counting in last 7 days"],"v0.23.82":["Monday prompts now chain: weigh-in first, then the weekly running check-in in the same app open, so neither is missed"],
 "v0.23.81":["Weekly running load: Monday check-in (km + average pace) or add manually on Profile; run load is added on top of strength as a striped segment on Legs/Glutes/Calves bars, body-map glow and body load — strength numbers unchanged"],
 "v0.23.80":["Per-exercise progression suggestions: choose +kg, +1 rep or double progression per exercise in Edit exercise (back-off sets by default, top set untouched); tap the suggestion in a workout to fill empty sets"],
