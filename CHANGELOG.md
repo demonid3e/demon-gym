@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.5
+- Rest timer outside app: stronger silent loop kept through alert, timestamp/media/return finish checks, done notification vibrates full pattern, knock retry on return.
+
 ## v0.25.4
 - Fix template detailed sets: starting a template shows empty cells with last session per set as grey placeholders (67x6, 62x11, 62x11, 62x11), tick fills the placeholder; template detailed values are only grey fallback when there is no last session and never solid-prefill or override last-session placeholders; Edit sets save fills grey from that set's previous-session value before cascade; progression suggestion tap-fill still overrides back-off placeholders
 
