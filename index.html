@@ -45,6 +45,7 @@ h3.sec{font-size:18px;margin:18px 0 8px}
 .exrow .nm{font-size:17px;font-weight:600}.exrow .bp{color:var(--muted);font-size:14px}
 .exrow .cnt{margin-left:auto;color:var(--muted);font-size:17px}
 .notebar{background:var(--olive);color:#fff;padding:9px 12px;border-radius:4px;margin:8px 0;white-space:pre-wrap}
+.plateaubadge{display:inline-flex;align-items:center;min-height:44px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.65);color:#fbbf24;padding:6px 12px;border-radius:999px;margin:8px 0 0;font-size:13px;font-weight:700;cursor:pointer}
 .progsuggest{display:block;width:100%;text-align:left;background:rgba(163,230,53,.12);border:1px solid rgba(163,230,53,.5);color:inherit;padding:10px 12px;border-radius:8px;margin:8px 0;font-size:14px;cursor:pointer;min-height:44px}
 table.sets{width:100%;border-collapse:collapse}
 table.sets th{font-size:12px;letter-spacing:.08em;color:var(--muted);text-align:center;padding:6px 2px}
@@ -307,7 +308,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.25.5";
+const APP_VERSION="v0.25.6";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -706,6 +707,7 @@ const PROFILE_CARD_DEFS=[
  ["bodyLoad","Body load","Нагрузка"],
  ["muscleGroups","Muscle groups / body map","Группы мышц / карта тела"],
  ["muscleBalance","Muscle balance","Баланс мышц"],
+ ["plateau","Plateau","Плато"],
  ["running","Running","Бег"],
  ["streaks","Streaks / heatmap","Серии / тепловая карта"],
  ["dashboard","Dashboard charts","Графики панели"]];
@@ -726,7 +728,7 @@ function moveProfileCard(id,dir){
   [order[i],order[j]]=[order[j],order[i]];
   state.settings.profileOrder=order;save();render();return true;}
 function defaultSettings(){return {name:"Demon",bodyweight:80.3,theme:"dark",accent:"purple",weightUnit:"kg",distanceUnit:"km",sizeUnit:"cm",
-  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,runPrompt:true,muscleView:"both",bodyModel:"male",glowPulse:true,prCelebration:true,language:"en",deleteSetConfirm:true,
+  firstWeekday:1,lockCompleted:false,previousSource:"any",incomplete:"ask",updateTemplatePrompt:false,weightPrompt:true,runPrompt:true,muscleView:"both",bodyModel:"male",glowPulse:true,prCelebration:true,plateauDetection:true,language:"en",deleteSetConfirm:true,
   restSimple:true,restDefault:120,restIncrement:30,restVibrate:true,restSound:true,restAutoFullscreen:false,restAutoStart:true,
   preventSleep:true,xrmFormula:"hybrid",soundEffects:true,chartMonths:0,showNeverPerformed:false,absPre:4,absDoubleRest:5,
   bars:[{name:"EZ bar",weight:6},{name:"Triceps bar",weight:8},{name:"Long barbell",weight:8},{name:"Short barbell",weight:6},{name:"Dumbbell handle",weight:1}],
@@ -852,6 +854,7 @@ function sanitizeState(st){st=st||state;if(!isPlainObj(st))throw new Error(L("Sa
     .filter(c=>typeof c.exercise==="string"&&c.exercise)
     .map(c=>({exercise:c.exercise.slice(0,500),metric:["volume","oneRM","maxweight","reps"].indexOf(c.metric)>=0?c.metric:"volume"}));
   set.profileOrder=sanitizeProfileOrder(set.profileOrder);
+  set.plateauDetection=set.plateauDetection!==false; /* default on */
   set.profilePinHash=typeof set.profilePinHash==="string"?set.profilePinHash.slice(0,200):"";
   set.profilePinSalt=typeof set.profilePinSalt==="string"?set.profilePinSalt.slice(0,200):"";
   if(typeof set.avatar!=="string"||set.avatar.length>5000000)delete set.avatar;
@@ -1193,6 +1196,110 @@ function applyProgression(ei){const ex=state.live&&state.live.exercises[ei];if(!
   if(!filled){toast(L("Nothing to fill — sets already have values","Нечего заполнять — значения уже введены"));return;}
   ex._progFilled=sug.key;
   save();render();toast(L("Suggestion filled","Подсказка применена"));}
+
+/* ---------- plateau detection ---------- */
+/* Last 3 sessions, at least 4 total, spanning >=14 days, with no >1%
+   improvement in the tracked set score. Has-top exercises track the first
+   working (top) set; no-top exercises track the best set. Warmups and
+   kept-incomplete sets never count (isCountedSet). Scoring mode is chosen
+   once per exercise so scores stay comparable across sessions: est. 1RM
+   for weighted sets up to 12 reps, volume if any tracked set is over
+   12 reps (or bodyweight: effective load incl. added kg x reps), time for
+   timed, distance x reps when distance is recorded (e.g. Ab Wheel cm). */
+function plateauSetLabel(s,e){
+  if(e.type==="timed")return (s.weight?"+"+dispWeight(s.weight)+" "+weightUnitLabel()+" × ":"")+fmtClock(s.seconds||0);
+  if(s.distance>0)return trimNum(s.distance)+" cm × "+(s.reps||0)+" reps";
+  if(e.type==="bodyweight")return (s.weight?"+"+dispWeight(s.weight)+" "+weightUnitLabel()+" × ":"")+(s.reps||0)+" reps";
+  return dispWeight(s.weight||0)+" "+weightUnitLabel()+" × "+(s.reps||0);}
+function plateauInfo(e){
+  if(!e||!state||!Array.isArray(state.workouts))return null;
+  const hasTop=!e.progression||e.progression.hasTop!==false;
+  const sessions=[];
+  const sorted=[...state.workouts].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  for(const w of sorted){
+    if(state.live&&state.live.editingId&&w.id===state.live.editingId)continue;
+    if(dayStrOf(w.date)>todayStr())continue; /* future workouts do not count */
+    const blocks=(w.exercises||[]).filter(ex=>(e.id&&ex.exerciseId)?ex.exerciseId===e.id:ex.name===e.name);
+    if(!blocks.length)continue;
+    const counted=[];
+    for(const b of blocks)for(const st of b.sets||[])
+      if(isCountedSet(st,e.type))counted.push({s:st,ex:b});
+    if(!counted.length)continue;
+    let candidates;
+    if(hasTop){const top=counted.find(x=>!x.s.type||x.s.type==="normal")||counted[0];
+      candidates=[top];}
+    else candidates=counted;
+    const d=parseLocalDate(w.date);if(!d)continue;
+    sessions.push({date:w.date,time:d.getTime(),candidates:candidates});}
+  const total=sessions.length;
+  if(total<4)return {plateau:false,total:total,hasTop:hasTop,reason:"too-few"};
+  const last3=sessions.slice(-3);
+  const spanDays=Math.round((last3[2].time-last3[0].time)/864e5);
+  let mode;
+  if(e.type==="timed")mode="time";
+  else if(last3.some(x=>x.candidates.some(c=>c.s.distance>0)))mode="distance";
+  else if(e.type==="weighted"&&last3.every(x=>x.candidates.every(c=>(c.s.reps||0)<=12)))mode="1rm";
+  else mode="volume";
+  const scoreOf=(c,date)=>{
+    const st=c.s;
+    if(mode==="time"){const bw=bwAt(date)||80;
+      return (st.seconds||0)*(st.weight>0?setLoad(st,"bodyweight",bw,c.ex)/bw:1);}
+    if(mode==="distance")return (st.distance||0)*(st.reps||0);
+    if(mode==="1rm")return est1RM(st.weight||0,st.reps||0,state.settings.xrmFormula);
+    return setLoad(st,e.type,bwAt(date),c.ex)*(st.reps||0);};
+  const points=last3.map(x=>{
+    let best=null;
+    for(const c of x.candidates){const sc=scoreOf(c,x.date);
+      if(sc>0&&(!best||sc>best.score))best={score:sc,set:c.s,label:plateauSetLabel(c.s,e)};}
+    return best?{date:x.date,time:x.time,score:best.score,set:best.set,label:best.label}:null;})
+    .filter(Boolean);
+  if(points.length<3||!(points[0].score>0))
+    return {plateau:false,total:total,hasTop:hasTop,reason:"no-score"};
+  const bestScore=Math.max(...points.map(x=>x.score));
+  const improvement=bestScore/points[0].score-1;
+  return {plateau:spanDays>=14&&improvement<=0.01,total:total,hasTop:hasTop,
+    sessions:3,spanDays:spanDays,mode:mode,points:points,
+    improvementPct:improvement*100,latest:points[2].date};}
+function plateauList(limit){
+  if(!state||state.settings.plateauDetection===false)return [];
+  const performed=new Set();
+  for(const w of state.workouts||[])for(const ex of w.exercises||[])
+    performed.add(ex.exerciseId||("name:"+ex.name));
+  const out=[];
+  for(const e of state.exercises||[]){
+    if(e.archived)continue;
+    if(!performed.has(e.id)&&!performed.has("name:"+e.name))continue;
+    const info=plateauInfo(e);
+    if(info&&info.plateau)out.push({exercise:e,info:info});}
+  out.sort((a,b)=>b.info.spanDays-a.info.spanDays||(a.info.latest<b.info.latest?1:-1));
+  return limit?out.slice(0,limit):out;}
+function plateauCardHTML(){
+  const list=plateauList(5);if(!list.length)return "";
+  return '<div class="card"><b style="font-size:18px">'+L("Plateau","Плато")+'</b>'+
+   '<div class="muted small">'+L("No improvement over 1% in the last 3 sessions (at least 14 days). Tap for ideas.",
+     "Нет улучшения больше 1% за последние 3 тренировки (минимум 14 дней). Нажмите для идей.")+'</div>'+
+   list.map(({exercise:e,info})=>'<button class="menuitem" data-action="plateau-info" data-name="'+esc(e.name)+
+     '" style="min-height:44px"><span style="color:#fbbf24">●</span> <b data-no-i18n>'+esc(e.name)+'</b><br>'+
+     '<span class="muted small">'+L("Plateau · 3 sessions","Плато · 3 тренировки")+' · '+info.spanDays+
+     L(" days"," дн.")+' · '+esc(info.points[2].label)+'</span></button>').join("")+'</div>';}
+function plateauModal(name){
+  const e=exByName(name);if(!e)return;
+  const info=plateauInfo(e);
+  if(!info||!info.plateau){toast(L("No plateau detected","Плато не обнаружено"));return;}
+  const tracked=info.hasTop?L("top set","топовый подход"):L("best set","лучший подход");
+  openModal('<h3 style="margin-top:0" data-no-i18n>'+esc(e.name)+'</h3>'+
+   '<p><b style="color:#fbbf24">'+L("Plateau · 3 sessions","Плато · 3 тренировки")+'</b></p>'+
+   '<p class="muted">'+L("Your ","Ваш ")+tracked+
+    L(" has not improved by more than 1% across the last 3 sessions, spanning "," не улучшился больше чем на 1% за последние 3 тренировки за ")+
+    info.spanDays+L(" days ("," дн. (")+info.total+L(" sessions total)."," тренировок всего).")+'</p>'+
+   info.points.map(pt=>'<div class="row spread" style="min-height:44px"><span>'+esc(fmtDateShort(pt.date))+
+     '</span><b>'+esc(pt.label)+'</b></div>').join("")+
+   '<h4>'+L("Try one change","Попробуйте одно изменение")+'</h4><ul>'+
+   '<li>'+L("Add a set","Добавьте подход")+'</li>'+
+   '<li>'+L("Drop the weight 10% and rebuild","Снизьте вес на 10% и наращивайте заново")+'</li>'+
+   '<li>'+L("Widen the rep range","Расширьте диапазон повторений")+'</li>'+
+   '<li>'+L("Check sleep and food","Проверьте сон и питание")+'</li></ul>'+
+   '<button class="btn secondary" data-action="close-modal" style="min-height:44px">'+L("Close","Закрыть")+'</button>');}
 /* units: store kg/cm, display per settings */
 const LB=2.20462;
 function dispWeight(kg){if(kg==null)return "";return state.settings.weightUnit==="lb"?trimNum(kg*LB):trimNum(kg);}
@@ -1884,6 +1991,10 @@ function liveHTML(){const w=state.live;if(!w)return '<div class="wrap">No live w
      '<button class="linkbtn'+(inGroup?" on":"")+'" data-action="toggle-superset" data-ei="'+ei+'" title="Superset with next exercise">🔗</button>'+
      '<button class="linkbtn" data-action="plate-calc" data-ei="'+ei+'" title="Plate calculator">⚖</button>'+
      '<button class="iconbtn blue" data-action="live-ex-menu" data-ei="'+ei+'">•••</button></div>';
+    if(e&&!w.editingId&&state.settings.plateauDetection!==false){
+      const plat=plateauInfo(e);
+      if(plat&&plat.plateau)html+='<button class="plateaubadge" data-action="plateau-info" data-name="'+esc(ex.name)+'">'+
+        L("Plateau · 3 sessions","Плато · 3 тренировки")+'</button>';}
     const progSug=(e&&!w.editingId)?progressionSuggestion(e,ex,prev):null;
     if(progSug)html+='<button class="progsuggest" data-action="apply-progression" data-ei="'+ei+'">'+esc(progSug.text)+'</button>';
     if(ex.name==="Ab Wheel")html+='<label class="fl">Extension (cm)</label><input data-note-ei="'+ei+'" value="'+esc(ex.note)+'" placeholder="e.g. 126cm">';
@@ -3011,7 +3122,7 @@ function maybeRunPrompt(){
     openRunModal(null,true);return true;
   }catch(e){return false;}}
 function profileCardParts(){const bl=bodyLoad();
-  const parts={bodyLoad:"",muscleGroups:"",muscleBalance:"",running:""};
+  const parts={bodyLoad:"",muscleGroups:"",muscleBalance:"",plateau:"",running:""};
   const cols=["","#4ade80","#a3e635","#facc15","#fb923c","#f87171"];
   let html;
   if(!bl){ /* no counted training (or only 0 km / warmups): no grade at all */
@@ -3075,10 +3186,11 @@ function profileCardParts(){const bl=bodyLoad();
     parts.muscleBalance=muscleBalanceHTML(ms.map(([bp,v])=>[bp,{sets:v.combined,vol:v.vol}]),ms35c,run7.sets,
     {weeksPresent,strengthSets,strengthLegs,runKm:run7.km,
      ms28:Object.entries(ms28Map),run28:run28.sets});}
+  parts.plateau=plateauCardHTML();
   parts.running=runningCardHTML();
   return parts;}
 function bodyLoadCardHTML(){const p=profileCardParts();
-  return p.bodyLoad+p.muscleGroups+p.muscleBalance+p.running;}
+  return p.bodyLoad+p.muscleGroups+p.muscleBalance+p.plateau+p.running;}
 function measureReminderDue(){
   try{
    const st=state.settings;if(!st.measureReminderOn)return false;
@@ -3213,6 +3325,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.25.6":["Plateau detection: amber Plateau badge in a workout and a Profile card when an exercise has not improved over 1% in its last 3 sessions spanning at least 14 days (4+ sessions total; top set tracked, or best set if no top set; warmups excluded); tap for explanation and suggestions; toggle in Settings → Dashboard"],
 "v0.25.5":["Rest timer outside app: stronger silent loop kept playing through the alert, finish checked by timestamp/media/return, done notification vibrates the full pattern, knock retries on return"],
 "v0.25.4":["Fix template sets: starting a template shows last session per set as grey placeholders (67x6, 62x11...), tick fills placeholder; template detailed values only as fallback with no last session, never solid-prefilled, progression suggestion still overrides"],
 "v0.25.3":["Edit exercise → Progression: Has top set tick — untick it for exercises with no top set (isolation etc.); suggestion then bases on the first working set and applies to all sets"],
@@ -3994,7 +4107,7 @@ function settingsHTML(){const s=state.settings;
   sel("firstWeekday","First weekday",[["1","Monday"],["0","Sunday"],["6","Saturday"]])+
   "<h3 class='sec'>Advanced</h3>"+sw("preventSleep","Prevent screen sleep during workout")+
   sel("xrmFormula","xRM Formula",[["hybrid","Hybrid"],["epley","Epley"],["brzycki","Brzycki"]])+
-  "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+sel("bodyModel","Body model",[["male","Male"],["female","Female"]])+'<div class="switchrow"><span>Animated glow</span><input type="checkbox" class="sw" data-setting="glowPulse" '+(s.glowPulse!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>Muscle balance warnings</span><input type="checkbox" class="sw" data-setting="balanceWarnings" '+(s.balanceWarnings!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>PR celebration</span><input type="checkbox" class="sw" data-setting="prCelebration" '+(s.prCelebration!==false?"checked":"")+'></div>'+
+  "<h3 class='sec'>Dashboard</h3>"+sel("muscleView","Muscle groups view",[["both","Body map + bars"],["body","Body map only"],["bars","Bars only"]])+sel("bodyModel","Body model",[["male","Male"],["female","Female"]])+'<div class="switchrow"><span>Animated glow</span><input type="checkbox" class="sw" data-setting="glowPulse" '+(s.glowPulse!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>Muscle balance warnings</span><input type="checkbox" class="sw" data-setting="balanceWarnings" '+(s.balanceWarnings!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>PR celebration</span><input type="checkbox" class="sw" data-setting="prCelebration" '+(s.prCelebration!==false?"checked":"")+'></div>'+'<div class="switchrow"><span>'+L("Plateau detection","Определение плато")+'</span><input type="checkbox" class="sw" data-setting="plateauDetection" '+(s.plateauDetection!==false?"checked":"")+'></div>'+
   profileOrderSettingsHTML()+
   "<h3 class='sec'>Measurements</h3>"+MEASURE_DEFS.map(([k,l])=>'<div class="switchrow"><span>'+l+'</span><input type="checkbox" class="sw" data-measure-toggle="'+k+'" '+(measureOn(k)?"checked":"")+'></div>').join("")+
   "<h3 class='sec'>Reminders</h3>"+'<div class="switchrow"><span>Monday weigh-in prompt</span><input type="checkbox" class="sw" data-setting="weightPrompt" '+(s.weightPrompt!==false?"checked":"")+'></div>'+
@@ -4216,6 +4329,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "tick-set":tickSet(ei,si);break;
     case "add-set":state.live.exercises[ei].sets.push(blankSet());save();render();if(restTimer)refreshRestMedia();break;
      case "apply-progression":applyProgression(ei);break;
+     case "plateau-info":plateauModal(el.dataset.name);break;
     case "add-exercise-live":openPicker("live");break;
     case "pick-exercise":{const e=exById(id);closeModal();
       if(pickerMode==="live"){state.live.exercises.push({exerciseId:e.id,name:e.name,note:e.note||"",group:"",rest:e.rest,sets:[blankSet(),blankSet(),blankSet()]});save();render();}
@@ -4789,7 +4903,7 @@ if(typeof document!=="undefined"&&document.getElementById("app")){window.addEven
         applyLanguage(nodes);},40);});
     __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){}
   applyLanguage();maybeUpdateSplash();});}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,tplResizeSets,tplNormalizeDetailedSets,tplDetailedFromWorkoutEx,tplDetailedSets,tplEditSetsModal,saveTemplateDraft,getTemplateDraft:()=>templateDraft,setTemplateDraft:v=>{templateDraft=v;},getTplSetDraft:()=>tplSetDraft,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,plateauInfo,plateauList,plateauCardHTML,plateauModal,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,tplResizeSets,tplNormalizeDetailedSets,tplDetailedFromWorkoutEx,tplDetailedSets,tplEditSetsModal,saveTemplateDraft,getTemplateDraft:()=>templateDraft,setTemplateDraft:v=>{templateDraft=v;},getTplSetDraft:()=>tplSetDraft,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
 setTimeout(mondayPrompts,1200);
 if(typeof window!=="undefined"){let __resizeT=null;
   window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}

@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.6
+- Plateau detection: per exercise, last 3 sessions spanning at least 14 days with at least 4 sessions total and no improvement over 1% in the tracked set score (est. 1RM for weighted reps <=12, volume for higher reps/bodyweight incl. added kg, time for timed, distance x reps when recorded); has-top exercises track the top set, no-top exercises the best set, warmups excluded. Amber "Plateau · 3 sessions" badge in the workout exercise header and a Profile plateau card (max 5, reorderable with other profile cards) open an explanation with the last 3 tracked sets and suggestions (add a set, drop 10% rebuild, widen rep range, check sleep/food); toggle in Settings → Dashboard, on by default; Russian strings
+
 ## v0.25.5
 - Rest timer outside app: stronger silent loop kept through alert, timestamp/media/return finish checks, done notification vibrates full pattern, knock retry on return.
 
