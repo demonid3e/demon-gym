@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.7
+- Strength radar on Profile with true numbers only (no estimated 1RM): Bench / Squat / Row / OHP / Pull-up / Romanian Deadlift (Deadlift fallback) axes, auto-matched by exercise name; value = actual heaviest working top set kg / bodyweight on that date (bwAt; pull-up = bodyweight + added kg), label shows the real set (e.g. Bench 67x6 · 0.83xBW), missing axis = 0 with grey "no data" label; SVG rings 0.5/1.0/1.5xBW, lime = now, grey overlay = same calculation using sessions up to 3 months ago; profile card before Running in the default order (existing saved orders insert it before Running), reorderable, toggle in Settings → Dashboard on by default; Russian strings
+
 ## v0.25.6
 - Plateau detection: per exercise, last 3 sessions spanning at least 14 days with at least 4 sessions total and no improvement over 1% in the tracked set score (est. 1RM for weighted reps <=12, volume for higher reps/bodyweight incl. added kg, time for timed, distance x reps when recorded); has-top exercises track the top set, no-top exercises the best set, warmups excluded. Amber "Plateau · 3 sessions" badge in the workout exercise header and a Profile plateau card (max 5, reorderable with other profile cards) open an explanation with the last 3 tracked sets and suggestions (add a set, drop 10% rebuild, widen rep range, check sleep/food); toggle in Settings → Dashboard, on by default; Russian strings
 
