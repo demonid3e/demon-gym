@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.25.9
+- Strength radar 12-month overlay: cyan shape repeats the true top-set calculation using sessions up to 12 months ago, alongside lime now and grey 3 months ago; rings scale to the strongest axis across all three shapes x 1.15 headroom (minimum 0.6); legend Now / 3 months ago / 12 months ago (with no-data wording) and collapsed Details rows show the 12-month value per axis; Russian strings
+
 ## v0.25.8
 - Strength radar rings rescaled to the data: outer ring = max axis value (now or 3 months ago) x 1.15 headroom, minimum scale 0.6; rings at 1/3, 2/3 and full scale labelled to 2dp (e.g. max 1.00 -> 0.38 / 0.77 / 1.15), legend updated (EN/RU); replaces fixed 0.5/1.0/1.5 rings
 - Strength radar detail rows collapsed by default: spider chart, legend and short subtitle only; "Details" button (aria-expanded, EN/RU) expands/collapses the per-exercise rows, state not persisted
