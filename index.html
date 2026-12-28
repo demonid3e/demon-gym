@@ -308,7 +308,7 @@ button[data-action="run-add"],button[data-action="switch-profile"],button[data-a
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.25.7";
+const APP_VERSION="v0.25.8";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1356,16 +1356,22 @@ function radarCutoff3MonthsAgo(){
 function radarSetText(best){
   if(!best)return L("no data","нет данных");
   return dispWeight(best.load)+"×"+best.set.reps+" · "+best.ratio.toFixed(2)+"×BW";}
+let radarDetailsOpen=false; /* detail rows collapsed by default, chart only */
 function strengthRadarCardHTML(){
   if(!state||state.settings.strengthRadar===false)return "";
   const now=strengthRadarData(null),old=strengthRadarData(radarCutoff3MonthsAgo());
-  const cx=180,cy=158,R=104,maxV=1.5;
+  const cx=180,cy=158,R=104;
+  /* scale to the data: outer ring = strongest axis (now or 3 months
+     ago) + 15% headroom, minimum 0.6 — a fixed 1.5 ring left the
+     shape tiny when the max axis was ~1.0 */
+  const maxData=Math.max(0,...now.map(d=>d.value),...old.map(d=>d.value));
+  const maxV=Math.max(0.6,maxData*1.15);
   const pt=(i,v)=>{const a=-Math.PI/2+i*Math.PI/3,r=R*Math.min(v,maxV)/maxV;
     return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
   const poly=data=>data.map((d,i)=>pt(i,d.value).map(n=>n.toFixed(1)).join(",")).join(" ");
   const ring=v=>'<polygon points="'+now.map((d,i)=>pt(i,v).map(n=>n.toFixed(1)).join(",")).join(" ")+
     '" fill="none" stroke="rgba(148,163,184,.35)" stroke-width="1"/>'+
-    '<text x="'+(cx+4)+'" y="'+(cy-R*v/maxV-3)+'" fill="#94a3b8" font-size="10">'+v.toFixed(1)+'</text>';
+    '<text x="'+(cx+4)+'" y="'+(cy-R*v/maxV-3)+'" fill="#94a3b8" font-size="10">'+v.toFixed(2)+'</text>';
   const spokes=now.map((d,i)=>{const [x,y]=pt(i,maxV);
     return '<line x1="'+cx+'" y1="'+cy+'" x2="'+x.toFixed(1)+'" y2="'+y.toFixed(1)+
       '" stroke="rgba(148,163,184,.35)" stroke-width="1"/>';}).join("");
@@ -1380,7 +1386,7 @@ function strengthRadarCardHTML(){
   const hasOld=old.some(d=>d.best);
   const svg='<svg viewBox="0 0 360 330" role="img" style="width:100%;height:auto;display:block" aria-label="'+
     esc(L("Strength radar, true top sets divided by bodyweight","Радар силы, реальные топовые подходы, делённые на вес тела"))+'">'+
-    ring(0.5)+ring(1.0)+ring(1.5)+spokes+
+    ring(maxV/3)+ring(maxV*2/3)+ring(maxV)+spokes+
     (hasOld?'<polygon points="'+poly(old)+'" fill="rgba(148,163,184,.18)" stroke="#94a3b8" stroke-width="2"/>':"")+
     '<polygon points="'+poly(now)+'" fill="rgba(163,230,53,.20)" stroke="#a3e635" stroke-width="2.5"/>'+
     now.map((d,i)=>{const [x,y]=pt(i,d.value);
@@ -1396,6 +1402,7 @@ function strengthRadarCardHTML(){
         '<span class="muted">'+L("no data","нет данных")+'</span>')+
       (o.best?'<br><span class="muted small">'+L("3 months ago ","3 месяца назад ")+
         esc(radarSetText(o.best))+'</span>':"")+'</span></div>';}).join("");
+  const ringLabels=[maxV/3,maxV*2/3,maxV].map(v=>v.toFixed(2)).join(" / ");
   return '<div class="card"><b style="font-size:18px">'+L("Strength radar","Радар силы")+'</b>'+
    '<div class="muted small">'+L("True numbers only: heaviest actual top set kg ÷ bodyweight that day. No estimated 1RM.",
      "Только реальные цифры: самый тяжёлый фактический топовый подход в кг ÷ вес тела в тот день. Без оценки 1ПМ.")+'</div>'+
@@ -1403,7 +1410,11 @@ function strengthRadarCardHTML(){
    '<div class="muted small"><span style="color:#a3e635">●</span> '+L("Now","Сейчас")+
    ' &nbsp;<span style="color:#94a3b8">●</span> '+
    (hasOld?L("3 months ago","3 месяца назад"):L("3 months ago — no data yet","3 месяца назад — пока нет данных"))+
-   ' · '+L("rings 0.5 / 1.0 / 1.5× bodyweight","кольца 0,5 / 1,0 / 1,5× веса тела")+'</div>'+rows+'</div>';}
+   ' · '+L("rings "+ringLabels+"× bodyweight","кольца "+ringLabels.replace(/\./g,",")+"× веса тела")+'</div>'+
+   '<button class="linkbtn" data-action="toggle-radar-details" aria-expanded="'+radarDetailsOpen+
+   '" style="width:100%;margin-top:8px;text-align:left">'+
+   L("Details","Подробности")+' '+(radarDetailsOpen?"▾":"▸")+'</button>'+
+   (radarDetailsOpen?rows:"")+'</div>';}
 /* units: store kg/cm, display per settings */
 const LB=2.20462;
 function dispWeight(kg){if(kg==null)return "";return state.settings.weightUnit==="lb"?trimNum(kg*LB):trimNum(kg);}
@@ -3430,6 +3441,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.25.8":["Strength radar rings now scale to your data: outer ring = strongest axis (now or 3 months ago) + 15% headroom (minimum 0.6), rings at 1/3, 2/3 and full scale with labels — no more fixed 1.5 ring leaving the shape small","Strength radar detail rows collapsed by default — chart and legend only, tap Details to expand"],
 "v0.25.7":["Strength radar on Profile (true numbers, no estimated 1RM): Bench / Squat / Row / OHP / Pull-up / RDL axes show heaviest actual top set kg ÷ bodyweight that day with the real set label (e.g. Bench 67×6 · 0.83×BW), grey shape = same calculation up to 3 months ago, rings 0.5/1.0/1.5×BW; profile card sits before Running in the default order (saved orders insert it before Running), reorderable, toggle in Settings → Dashboard"],
 "v0.25.6":["Plateau detection: amber Plateau badge in a workout and a Profile card when an exercise has not improved over 1% in its last 3 sessions spanning at least 14 days (4+ sessions total; top set tracked, or best set if no top set; warmups excluded); tap for explanation and suggestions; toggle in Settings → Dashboard"],
 "v0.25.5":["Rest timer outside app: stronger silent loop kept playing through the alert, finish checked by timestamp/media/return, done notification vibrates the full pattern, knock retries on return"],
@@ -4589,6 +4601,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "open-workout":view={tab:"history",screen:"workout-detail",params:{id}};render();break;
     case "history-more":historyLimit+=60;render();break;
     case "toggle-calendar":historyCal=!historyCal;render();break;
+    case "toggle-radar-details":radarDetailsOpen=!radarDetailsOpen;render();break;
     case "cal-prev":calMonth.m--;if(calMonth.m<0){calMonth.m=11;calMonth.y--;}render();break;
     case "cal-next":calMonth.m++;if(calMonth.m>11){calMonth.m=0;calMonth.y++;}render();break;
     case "cal-day":historyDay=historyDay===el.dataset.day?null:el.dataset.day;render();break;

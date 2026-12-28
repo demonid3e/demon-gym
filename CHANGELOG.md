@@ -1,5 +1,9 @@
 # The Gym — Changelog
 
+## v0.25.8
+- Strength radar rings rescaled to the data: outer ring = max axis value (now or 3 months ago) x 1.15 headroom, minimum scale 0.6; rings at 1/3, 2/3 and full scale labelled to 2dp (e.g. max 1.00 -> 0.38 / 0.77 / 1.15), legend updated (EN/RU); replaces fixed 0.5/1.0/1.5 rings
+- Strength radar detail rows collapsed by default: spider chart, legend and short subtitle only; "Details" button (aria-expanded, EN/RU) expands/collapses the per-exercise rows, state not persisted
+
 ## v0.25.7
 - Strength radar on Profile with true numbers only (no estimated 1RM): Bench / Squat / Row / OHP / Pull-up / Romanian Deadlift (Deadlift fallback) axes, auto-matched by exercise name; value = actual heaviest working top set kg / bodyweight on that date (bwAt; pull-up = bodyweight + added kg), label shows the real set (e.g. Bench 67x6 · 0.83xBW), missing axis = 0 with grey "no data" label; SVG rings 0.5/1.0/1.5xBW, lime = now, grey overlay = same calculation using sessions up to 3 months ago; profile card before Running in the default order (existing saved orders insert it before Running), reorderable, toggle in Settings → Dashboard on by default; Russian strings
 
