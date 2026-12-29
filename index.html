@@ -320,7 +320,7 @@ html[data-theme="light"] svg text[fill="#22d3ee"]{fill:#0e7490}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.26.2";
+const APP_VERSION="v0.26.3";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -3229,12 +3229,18 @@ function muscleContributions(group,days){
         const weight=Math.max(0,Math.min(1,+wt||0));if(!weight)continue;
         const name=ex.name||(e&&e.name)||"?";
         const key=(ex.exerciseId||name)+"|"+name;
-        const row=map[key]=map[key]||{name,sets:0,vol:0,weights:{},last:""};
+        const row=map[key]=map[key]||{name,sets:0,vol:0,weights:{},last:"",sessionsMap:{}};
         for(const st of ex.sets||[]){if(!isCountedSet(st,type))continue;
-          row.sets+=weight;row.weights[weight]=1;
-          row.vol+=weight*(type==="timed"?(st.seconds||0)*bwAt(w.date)*0.02:setLoad(st,type,bwAt(w.date),ex)*(st.reps||0));
+          const vol=weight*(type==="timed"?(st.seconds||0)*bwAt(w.date)*0.02:setLoad(st,type,bwAt(w.date),ex)*(st.reps||0));
+          row.sets+=weight;row.weights[weight]=1;row.vol+=vol;
+          const skey=(w.id||w.date||d)+"|"+d;
+          const sess=row.sessionsMap[skey]=row.sessionsMap[skey]||{date:d,at:w.date||d,sets:0,vol:0};
+          sess.sets+=weight;sess.vol+=vol;
           if(d>row.last)row.last=d;}}}}
-  const rows=Object.values(map).filter(r=>r.sets>0)
+  const rows=Object.values(map).filter(r=>r.sets>0).map(r=>{
+      const sessions=Object.values(r.sessionsMap||{})
+        .sort((a,b)=>String(b.at||b.date).localeCompare(String(a.at||a.date)));
+      delete r.sessionsMap;return {...r,sessions};})
     .sort((a,b)=>b.sets-a.sets||b.vol-a.vol||a.name.localeCompare(b.name));
   const run=runGroupSets(days);
   const runSets=(run.sets&&run.sets[group])||0;
@@ -3250,11 +3256,17 @@ function muscleDetailModal(group){
   const role=r=>{const ws=Object.keys(r.weights).map(Number);
     if(ws.length===1)return ws[0]>=0.999?L("primary","основная"):L("secondary","вторичная");
     return L("primary + secondary","основная + вторичная");};
-  const rowHTML=r=>'<div class="kv" style="align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+  const sessionHTML=x=>'<div class="row spread muted small" style="gap:10px;padding:3px 0 3px 14px">'+
+    '<span>'+esc(fmtDateShort(x.date))+'</span>'+
+    '<span style="text-align:right;flex:none">'+fmtSets(x.sets)+L(" sets"," подходов")+
+    ' · '+Math.round(x.vol).toLocaleString()+' kg</span></div>';
+  const rowHTML=r=>'<div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+    '<div class="kv" style="align-items:flex-start;gap:10px">'+
     '<span style="min-width:0"><b data-no-i18n>'+esc(r.name)+'</b><br><span class="muted small">'+
-    role(r)+' · '+L("last ","последний раз ")+esc(fmtDateShort(r.last))+'</span></span>'+
+    role(r)+'</span></span>'+
     '<span style="text-align:right;flex:none"><b>'+fmtSets(r.sets)+L(" sets"," подходов")+'</b> · '+pct(r.sets)+'%<br>'+
-    '<span class="muted small">'+Math.round(r.vol).toLocaleString()+' kg</span></span></div>';
+    '<span class="muted small">'+Math.round(r.vol).toLocaleString()+' kg</span></span></div>'+
+    (r.sessions||[]).map(sessionHTML).join("")+'</div>';
   const runRow=c.runSets>0?'<div class="kv" style="align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
     '<span><b style="color:#22d3ee">'+L("Running","Бег")+'</b><br><span class="muted small">'+
     trimNum(Math.round(c.runKm*10)/10)+' km · '+L("equivalent sets","эквивалентные подходы")+'</span></span>'+
@@ -3726,6 +3738,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.26.3":["Muscle group detail now lists every contributing session in the last 7 days under each exercise — date, weighted sets and kg, newest first — with the exercise total still in the header"],
 "v0.26.2":["Rest finished notification now vibrates even when rest sound is off (silent only when sound and vibration are both off)"],
 "v0.26.1":["Muscle group detail: tap a muscle bar row (Back, Core…) or a body-map zone to see which exercises contributed in the last 7 days — weighted sets (primary/secondary), kg volume, % of the group total and last date, sorted biggest first; running shows as its own line for Legs/Glutes/Calves; empty groups say no exercises this week"],
 "v0.26.0":["Fix-everything from code review: stored-XSS closed (body-part allowlist, escaped options, CSP, external images blocked, picture/avatar/icon preserved), a fresh phone/profile can no longer overwrite an existing cloud backup without restore or explicit overwrite confirm showing the remote date, Ab Wheel cm kept through tick/finish/template, plate ? and Abs clock use the placeholder you see, progression all-sets preserves structure and back-offs advance only when every back-off hits the top, exercise type change keeps history, PIN now guards token/export/restore/backup-mode with lockout and stronger hash, profile switch aborts if save fails, pre-restore snapshots, muscles sync versioned, CSV repeated blocks/distance/timezone preserved, import size caps, owner/repo validation, IndexedDB authoritative with orphan-profile recovery, drag reorder guarded with auto-scroll and Move up/down, Abs Timer survives overlay re-renders, rest=0 honoured, expired rest beeps on reload, radar by ratio with strict variants, plateau only if recent, body-load first day neutral, Russian no-flash, heatmap tap, backup staleness warning"],

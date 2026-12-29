@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.3
+- Muscle group detail sheet lists every contributing session in the last 7 days under each exercise (date, weighted sets, kg; newest first), exercise total remains in the header; Russian date/set labels; totals unchanged
+
 ## v0.26.2
 - Rest finished notification vibrates when sound is off; silent only when sound and vibration both off.
 
