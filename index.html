@@ -320,7 +320,7 @@ html[data-theme="light"] svg text[fill="#22d3ee"]{fill:#0e7490}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.26.0";
+const APP_VERSION="v0.26.1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2020,6 +2020,9 @@ function dismissModal(){
   closeModal();
   if(monday||wasSplash)setTimeout(mondayPrompts,300);}
 if(typeof document!=="undefined")document.addEventListener("keydown",ev=>{
+   if(!modal&&(ev.key==="Enter"||ev.key===" ")){
+     const z=ev.target&&ev.target.closest?ev.target.closest('[data-action="muscle-detail"]'):null;
+     if(z&&z.tagName!=="BUTTON"){ev.preventDefault();muscleDetailModal(z.dataset.group);return;}}
   if(!modal)return;
   if(ev.key==="Escape"){ev.preventDefault();dismissModal();return;}
   if(ev.key!=="Tab")return;
@@ -3211,6 +3214,58 @@ function muscleSummaryInner(days){const today=todayStr();
         for(const s of ex.sets||[]){if(!isCountedSet(s,type))continue;map[bp].sets+=weight;
           map[bp].vol+=weight*(type==="timed"?(s.seconds||0)*bwAt(w.date)*0.02:setLoad(s,type,bwAt(w.date),ex)*(s.reps||0));}}}}
   return Object.entries(map).sort((a,b)=>b[1].sets-a[1].sets);}
+/* Per-exercise breakdown of one muscle group, last 7 days. Mirrors
+   muscleSummaryInner exactly (same window, counted sets, muscle weights,
+   volume formula) so the rows sum to the bar total; running equivalent
+   sets are reported separately for Legs/Glutes/Calves. */
+function muscleContributions(group,days){
+  days=days||7;const today=todayStr();const since=addDaysStr(today,-(days-1));
+  const map={};
+  for(const w of state.workouts){const d=dayStrOf(w.date);
+    if(d<since||d>today)continue;
+    for(const ex of w.exercises||[]){const e=ex.exerciseId?exById(ex.exerciseId):exByName(ex.name);
+      const type=exTypeOf(ex);const parts=muscleParts(e,ex);
+      for(const [bp,wt] of parts){if(bp!==group)continue;
+        const weight=Math.max(0,Math.min(1,+wt||0));if(!weight)continue;
+        const name=ex.name||(e&&e.name)||"?";
+        const key=(ex.exerciseId||name)+"|"+name;
+        const row=map[key]=map[key]||{name,sets:0,vol:0,weights:{},last:""};
+        for(const st of ex.sets||[]){if(!isCountedSet(st,type))continue;
+          row.sets+=weight;row.weights[weight]=1;
+          row.vol+=weight*(type==="timed"?(st.seconds||0)*bwAt(w.date)*0.02:setLoad(st,type,bwAt(w.date),ex)*(st.reps||0));
+          if(d>row.last)row.last=d;}}}}
+  const rows=Object.values(map).filter(r=>r.sets>0)
+    .sort((a,b)=>b.sets-a.sets||b.vol-a.vol||a.name.localeCompare(b.name));
+  const run=runGroupSets(days);
+  const runSets=(run.sets&&run.sets[group])||0;
+  const strengthSets=rows.reduce((a,r)=>a+r.sets,0);
+  const strengthVol=rows.reduce((a,r)=>a+r.vol,0);
+  return {group,days,rows,strengthSets,strengthVol,runSets,runKm:run.km||0,
+    totalSets:strengthSets+runSets};}
+function muscleDetailModal(group){
+  if(!MUSCLE_GROUPS.includes(group))return;
+  const c=muscleContributions(group,7);
+  const fmtSets=n=>trimNum(Math.round(n*10)/10);
+  const pct=n=>c.totalSets>0?Math.round(n/c.totalSets*100):0;
+  const role=r=>{const ws=Object.keys(r.weights).map(Number);
+    if(ws.length===1)return ws[0]>=0.999?L("primary","основная"):L("secondary","вторичная");
+    return L("primary + secondary","основная + вторичная");};
+  const rowHTML=r=>'<div class="kv" style="align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+    '<span style="min-width:0"><b data-no-i18n>'+esc(r.name)+'</b><br><span class="muted small">'+
+    role(r)+' · '+L("last ","последний раз ")+esc(fmtDateShort(r.last))+'</span></span>'+
+    '<span style="text-align:right;flex:none"><b>'+fmtSets(r.sets)+L(" sets"," подходов")+'</b> · '+pct(r.sets)+'%<br>'+
+    '<span class="muted small">'+Math.round(r.vol).toLocaleString()+' kg</span></span></div>';
+  const runRow=c.runSets>0?'<div class="kv" style="align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
+    '<span><b style="color:#22d3ee">'+L("Running","Бег")+'</b><br><span class="muted small">'+
+    trimNum(Math.round(c.runKm*10)/10)+' km · '+L("equivalent sets","эквивалентные подходы")+'</span></span>'+
+    '<span style="text-align:right;flex:none"><b>'+fmtSets(c.runSets)+L(" sets"," подходов")+'</b> · '+pct(c.runSets)+'%</span></div>':"";
+  const body=(c.rows.length||c.runSets>0)?c.rows.map(rowHTML).join("")+runRow
+    :'<p class="muted">'+L("No exercises this week.","Упражнений на этой неделе нет.")+'</p>';
+  openModal('<h3 style="margin-top:0">'+esc(group)+' · '+L("last 7 days","за 7 дней")+'</h3>'+
+    '<p class="muted small" style="margin-top:0">'+fmtSets(c.totalSets)+L(" sets total"," подходов всего")+
+    (c.runSets>0?' ('+fmtSets(c.strengthSets)+L(" strength + "," сила + ")+fmtSets(c.runSets)+L(" running"," бег")+')':"")+
+    ' · '+Math.round(c.strengthVol).toLocaleString()+' kg</p>'+body+
+    '<button class="btn secondary" data-action="close-modal" style="margin-top:14px">'+L("Close","Закрыть")+'</button>');}
 /* Weeks in the prior 28 days (days 8-35 ago) that actually contain training.
    Baseline divides by weeks present (min 1), not always by 4, so week 1-4
    and the first week back after a break are not compared against near-zero. */
@@ -3506,17 +3561,17 @@ function profileCardParts(){const bl=bodyLoad();
     const ratio=(bp,sets)=>sets/(base[bp]||sets||1);
     const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
     parts.muscleGroups='<div class="card"><b style="font-size:18px">'+L("Muscle groups · last 7 days","Группы мышц · за 7 дней")+'</b>'+
-     '<div class="muted small">'+L("Bar = sets vs your busiest group · colour vs your typical week: green low, lime normal, yellow +10%, orange +30%, red +60% spike",
-       "Полоса — подходы относительно самой загруженной группы · цвет — относительно обычной недели: зелёный мало, салатовый норма, жёлтый +10%, оранжевый +30%, красный +60% всплеск")+'</div>'+
+     '<div class="muted small">'+L("Tap a group or body-map zone for contributing exercises · Bar = sets vs your busiest group · colour vs your typical week: green low, lime normal, yellow +10%, orange +30%, red +60% spike",
+       "Нажмите группу или зону карты тела, чтобы увидеть упражнения · Полоса — подходы относительно самой загруженной группы · цвет — относительно обычной недели: зелёный мало, салатовый норма, жёлтый +10%, оранжевый +30%, красный +60% всплеск")+'</div>'+
      (state.settings.muscleView!=="bars"?bodyMapHTML(ms.map(([bp,v])=>[bp,{sets:v.combined}]),base):"")+
-     (state.settings.muscleView==="body"?"":ms.map(([bp,v])=>'<div style="margin-top:10px"><div class="row spread"><span>'+esc(bp)+'</span>'+
+     (state.settings.muscleView==="body"?"":ms.map(([bp,v])=>'<button type="button" data-action="muscle-detail" data-group="'+esc(bp)+'" aria-label="'+esc(bp)+' — '+L("show contributing exercises, last 7 days","показать упражнения, за 7 дней")+'" style="display:block;width:100%;text-align:left;margin-top:10px;padding:6px 2px;min-height:44px;border-radius:10px"><div class="row spread"><span>'+esc(bp)+' <span class="muted small">›</span></span>'+
       '<span class="muted small">'+(Math.round(v.sets*10)/10)+L(" sets"," подходов")+(v.run>0?' + '+(Math.round(v.run*10)/10)+L(" run"," бег"):'')+
       ' · '+Math.round(v.vol).toLocaleString()+' kg · '+(ratio(bp,v.combined)>=1?"+":"")+
       Math.round((ratio(bp,v.combined)-1)*100)+L("% vs typical week","% к обычной неделе")+'</span></div>'+
       '<div style="height:8px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:4px;display:flex;overflow:hidden">'+
       '<div style="height:100%;width:'+(v.sets/max*100)+'%;background:'+col(bp,v.combined)+'"></div>'+
       (v.run>0?'<div style="height:100%;width:'+(v.run/max*100)+'%;background:repeating-linear-gradient(45deg,#22d3ee 0 6px,#0e7490 6px 12px)"></div>':'')+
-      '</div></div>').join(""))+'</div>';}
+      '</div></button>').join(""))+'</div>';}
   if(showMuscles){const run28=runGroupSets(28);
     const ms28Map={};muscleSummary(28).forEach(([bp,v])=>ms28Map[bp]={sets:v.sets,vol:v.vol});
     MUSCLE_GROUPS.forEach(bp=>{if(!ms28Map[bp])ms28Map[bp]={sets:0,vol:0};
@@ -3607,8 +3662,14 @@ function bodyMapHTML(ms,base){
     return r<0.7?"#22c55e":r<=1.1?"#a3e635":r<=1.3?"#facc15":r<=1.6?"#fb923c":"#f87171";};
   const female=state.settings.bodyModel==="female", pulse=state.settings.glowPulse!==false;
   const fig=key=>{const t=BODY_T[key],cx=key.endsWith("Back")?1086:362;
-    const byCol={};
-    for(const [slug,paths] of BODY_PATHS[key]){const g=SLUG_GROUP[slug];if(!g)continue;const c=col(g);if(!c)continue;
+    const byCol={},hit={};
+    for(const [slug,paths] of BODY_PATHS[key]){const g=SLUG_GROUP[slug];if(!g)continue;const c=col(g);
+      const legH=["Legs","Glutes","Calves"].includes(g),armH=["Biceps","Triceps","Forearms"].includes(g);
+      for(const [side,d] of paths){let trH="";
+        if(legH&&(t.legSpread||t.legW))trH=' transform="translate('+((side==="left"?-(t.legSpread||0):side==="right"?(t.legSpread||0):0))+',0)'+(t.legW&&t.legW!==1?' translate('+cx+',0) scale('+t.legW+',1) translate('+(-cx)+',0)':"")+'"';
+        else if(armH&&t.armSpread)trH=' transform="translate('+((side==="left"?-t.armSpread:side==="right"?t.armSpread:0))+',0)"';
+        (hit[g]=hit[g]||[]).push('<path data-action="muscle-detail" data-group="'+g+'" tabindex="0" role="button" aria-label="'+g+' — '+L("show contributing exercises, last 7 days","показать упражнения, за 7 дней")+'" style="cursor:pointer;pointer-events:all"'+trH+' d="'+d+'"/>');}
+      if(!c)continue;
       const leg=["Legs","Glutes","Calves"].includes(g),arm=["Biceps","Triceps","Forearms"].includes(g);
       for(const [side,d] of paths){let tr="";
         if(leg&&(t.legSpread||t.legW))tr=' transform="translate('+((side==="left"?-(t.legSpread||0):side==="right"?(t.legSpread||0):0))+',0)'+(t.legW&&t.legW!==1?' translate('+cx+',0) scale('+t.legW+',1) translate('+(-cx)+',0)':"")+'"';
@@ -3616,14 +3677,15 @@ function bodyMapHTML(ms,base){
         (byCol[c]=byCol[c]||[]).push('<path aria-hidden="true"'+tr+' d="'+d+'"/>');}}
     return '<g transform="translate('+t.x+','+t.y+') scale('+t.sx+','+t.sy+')">'+
       Object.entries(byCol).map(([c,ps])=>'<g fill="'+c+'" fill-opacity=".45" style="mix-blend-mode:screen;filter:blur(5px)">'+ps.join("")+'</g>'+
-        '<g fill="'+c+'" fill-opacity=".35" style="mix-blend-mode:screen"'+(pulse?' class="glowzone"':"")+'>'+ps.join("")+'</g>').join("")+'</g>';};
+        '<g fill="'+c+'" fill-opacity=".35" style="mix-blend-mode:screen"'+(pulse?' class="glowzone"':"")+'>'+ps.join("")+'</g>').join("")+
+      '<g fill="rgba(0,0,0,0)" stroke="none">'+Object.values(hit).flat().join("")+'</g></g>';};
   const pre=female?"female":"male";
   const top=Object.entries(sets).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,5)
     .map(([g,v])=>g+" "+(Math.round(v*10)/10)).join(", ");
   const mapLabel=L("Muscle load body map, last 7 days, sets by group: ","Карта нагрузки мышц, за 7 дней, подходы по группам: ")+
     (top||L("no sets yet","подходов пока нет"));
   return '<div style="max-width:340px;margin:10px auto 0;border-radius:14px;overflow:hidden;background:#070714">'+
-   '<svg viewBox="0 0 720 900" role="img" aria-label="'+esc(mapLabel)+'" style="width:100%;display:block"><image href="'+(female?BODYMAP_FEMALE:BODYMAP_MALE)+'" width="720" height="900"/>'+
+   '<svg viewBox="0 0 720 900" role="group" aria-label="'+esc(mapLabel)+'" style="width:100%;display:block"><image href="'+(female?BODYMAP_FEMALE:BODYMAP_MALE)+'" width="720" height="900"/>'+
    fig(pre+"Front")+fig(pre+"Back")+'</svg>'+
    '<div style="display:flex;justify-content:space-around;padding:4px 0 8px"><span class="muted small">'+L("Front view","Вид спереди")+'</span><span class="muted small">'+L("Back view","Вид сзади")+'</span></div></div>';
 }
@@ -3664,6 +3726,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.26.1":["Muscle group detail: tap a muscle bar row (Back, Core…) or a body-map zone to see which exercises contributed in the last 7 days — weighted sets (primary/secondary), kg volume, % of the group total and last date, sorted biggest first; running shows as its own line for Legs/Glutes/Calves; empty groups say no exercises this week"],
 "v0.26.0":["Fix-everything from code review: stored-XSS closed (body-part allowlist, escaped options, CSP, external images blocked, picture/avatar/icon preserved), a fresh phone/profile can no longer overwrite an existing cloud backup without restore or explicit overwrite confirm showing the remote date, Ab Wheel cm kept through tick/finish/template, plate ? and Abs clock use the placeholder you see, progression all-sets preserves structure and back-offs advance only when every back-off hits the top, exercise type change keeps history, PIN now guards token/export/restore/backup-mode with lockout and stronger hash, profile switch aborts if save fails, pre-restore snapshots, muscles sync versioned, CSV repeated blocks/distance/timezone preserved, import size caps, owner/repo validation, IndexedDB authoritative with orphan-profile recovery, drag reorder guarded with auto-scroll and Move up/down, Abs Timer survives overlay re-renders, rest=0 honoured, expired rest beeps on reload, radar by ratio with strict variants, plateau only if recent, body-load first day neutral, Russian no-flash, heatmap tap, backup staleness warning"],
 "v0.25.9":["Strength radar gains a 12-month overlay: cyan shape = same true top-set calculation using sessions up to 12 months ago, alongside lime now and grey 3 months ago; rings scale to the strongest axis across all three shapes + 15% headroom, legend and Details rows show the 12-month values"],
 "v0.25.8":["Strength radar rings now scale to your data: outer ring = strongest axis (now or 3 months ago) + 15% headroom (minimum 0.6), rings at 1/3, 2/3 and full scale with labels — no more fixed 1.5 ring leaving the shape small","Strength radar detail rows collapsed by default — chart and legend only, tap Details to expand"],
@@ -4793,6 +4856,7 @@ if(typeof document!=="undefined")document.addEventListener("click",ev=>{const el
     case "add-set":state.live.exercises[ei].sets.push(blankSet());save();render();if(restTimer)refreshRestMedia();break;
      case "apply-progression":applyProgression(ei);break;
      case "plateau-info":plateauModal(el.dataset.name);break;
+     case "muscle-detail":muscleDetailModal(el.dataset.group);break;
     case "heatmap-day":toast(el.dataset.date+(+el.dataset.load>0?L(" · load "," · нагрузка ")+el.dataset.load:L(" · no training"," · нет тренировки")));break;
     case "add-exercise-live":openPicker("live");break;
     case "pick-exercise":{const e=exById(id);closeModal();
@@ -5397,7 +5461,7 @@ if(typeof document!=="undefined"&&document.getElementById("app")){window.addEven
         applyLanguage(nodes);},40);});
     __langOb.observe(document.body,{childList:true,subtree:true});}catch(e){}
   applyLanguage();maybeUpdateSplash();});}
-if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,plateauInfo,plateauList,plateauCardHTML,plateauModal,strengthRadarData,strengthRadarCardHTML,radarCutoff3MonthsAgo,radarCutoff12MonthsAgo,radarCutoffMonthsAgo,RADAR_AXES,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,tplResizeSets,tplNormalizeDetailedSets,tplDetailedFromWorkoutEx,tplDetailedSets,tplEditSetsModal,saveTemplateDraft,getTemplateDraft:()=>templateDraft,setTemplateDraft:v=>{templateDraft=v;},getTplSetDraft:()=>tplSetDraft,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
+if(typeof module!=="undefined"&&module.exports){module.exports={parseCSV,csvCell,strongParse,strongExport,shareText,est1RM,weightForReps,mergePreview,mergeApply,plateCalc,fmtClock,parseClock,prEvents,workoutVolume,SEED_EXERCISES,sanitizeState,sanitizeMuscles,validDateValue,ghGuardDecision,pinHash,verifyPinHash,makePinCredential,prepareRestoredState,_t:{seedState,loadState,render,startFromTemplate,finishWorkout,tickSet,getProfiles,ensureProfiles,ghCfg,ghPatchCfg,save,getState:()=>state,setState:v=>{state=v;},setView:v=>{view=v;},getView:()=>view,previousSets,prevForSet,greyValue,placeholderFor,progressionSuggestion,applyProgression,plateauInfo,plateauList,plateauCardHTML,plateauModal,strengthRadarData,strengthRadarCardHTML,radarCutoff3MonthsAgo,radarCutoff12MonthsAgo,radarCutoffMonthsAgo,RADAR_AXES,derivedPrKinds,revalidateLivePRs,prKindsFor,bwAt,isValidSet,isCountedSet,setVolume,withinChartMonths,templateChanged,hasValidDone,num,parseSetField,exerciseSessions,dashboardPoints,sessionLoad,muscleSummary,bodyLoad,muscleBaseline,trainingWeeksPresentPrior,runGroupSets,runWeekOf,weekOfStr,muscleParts,muscleContributions,muscleDetailModal,muscleBalanceHTML,bodyLoadCardHTML,profileCardParts,profileCardsHTML,profileOrderSettingsHTML,sanitizeProfileOrder,profileOrder,moveProfileCard,PROFILE_ORDER_DEFAULT,PROFILE_CARD_DEFS,templateDiff,cleanSupersets,legacyBodyPartMuscles,saveRunEntry,maybeRunPrompt,tplSetCount,tplSetsText,tplSetsModal,tplResizeSets,tplNormalizeDetailedSets,tplDetailedFromWorkoutEx,tplDetailedSets,tplEditSetsModal,saveTemplateDraft,getTemplateDraft:()=>templateDraft,setTemplateDraft:v=>{templateDraft=v;},getTplSetDraft:()=>tplSetDraft,savedRestFor,swipeBegin,swipeMove,swipeEnd,hideSwipedOnOutsideTap,startRest,stopRest,restoreRestFromLive,restMediaText,getRestTimer:()=>restTimer,getSwipedSet:()=>swipedSet,applyLanguage,mondayPrompts,snoozeMondayPrompt,dismissModal,openModal,closeModal,getModal:()=>modal,getModalOpts:()=>__modalOpts,notifStatusHTML,maybeExplainNotifications,profileMemoKey,renderOverlay}};}
 setTimeout(mondayPrompts,1200);
 if(typeof window!=="undefined"){let __resizeT=null;
   window.addEventListener("resize",()=>{clearTimeout(__resizeT);__resizeT=setTimeout(()=>{try{drawCharts();fitDiagrams();}catch(e){}},200);});}

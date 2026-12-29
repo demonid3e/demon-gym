@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.1
+- Muscle group detail: tap a muscle bar row (Back, Core, etc.) or a body-map zone to open a sheet listing exercises contributing in the last 7 days — weighted sets with primary/secondary label, kg volume, % of group total, last date, sorted descending; running equivalent sets shown as a separate line for Legs/Glutes/Calves; empty group shows "No exercises this week"; Russian strings, button rows with aria-labels, keyboard-accessible body-map zones; aggregation mirrors muscleSummary so rows sum to bar totals
+
 ## v0.26.0
 - Fix-everything from v0.25.9 code review (no behaviour change beyond the fixes)
 - Security: bodyPart/category/settings allowlists in sanitize, escaped select options, CSP meta (object/base none, images self/data/blob only — external images blocked), picture/avatar/icon data URLs preserved up to ~3MB with safe-src check, literal-quote img src fixed, owner/repo regex validation (no path traversal), PIN guards token reveal/copy, export, restore, import and backup-mode change, PIN lockout after 5 failures, stronger PIN hash (60k rounds, legacy verify), Help PIN claim corrected (lock, not encryption)
