@@ -320,7 +320,7 @@ html[data-theme="light"] svg text[fill="#22d3ee"]{fill:#0e7490}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.26.1";
+const APP_VERSION="v0.26.2";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1704,7 +1704,7 @@ function restNotification(on,presetText){
           if(gen!==_restNotifGen||_restNotifState!==want)return;
           return reg.showNotification(txt.title,{body:txt.sub+(on==="done"?L(" \u00b7 rest finished \u2014 tap to return"," \u00b7 отдых завершён \u2014 нажмите, чтобы вернуться")
             :paused?L(" \u00b7 rest paused"," \u00b7 отдых на паузе"):L(" \u00b7 resting"," \u00b7 отдых")),
-            tag:"gym-rest",silent:on!=="done"||!(state&&state.settings&&state.settings.restSound),renotify:on==="done",vibrate:(on==="done"&&state&&state.settings&&state.settings.restVibrate)?[1000,200,1000,200,1000,200,180,70,180]:undefined,requireInteraction:on==="done",
+            tag:"gym-rest",silent:on!=="done"||!(state&&state.settings&&(state.settings.restSound||state.settings.restVibrate)),renotify:on==="done",vibrate:(on==="done"&&state&&state.settings&&state.settings.restVibrate)?[1000,200,1000,200,1000,200,180,70,180]:undefined,requireInteraction:on==="done",
             data:{url:"./"}});}).catch(()=>{});
       };
       if(Notification.permission==="granted")show();
@@ -3726,6 +3726,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.26.2":["Rest finished notification now vibrates even when rest sound is off (silent only when sound and vibration are both off)"],
 "v0.26.1":["Muscle group detail: tap a muscle bar row (Back, Core…) or a body-map zone to see which exercises contributed in the last 7 days — weighted sets (primary/secondary), kg volume, % of the group total and last date, sorted biggest first; running shows as its own line for Legs/Glutes/Calves; empty groups say no exercises this week"],
 "v0.26.0":["Fix-everything from code review: stored-XSS closed (body-part allowlist, escaped options, CSP, external images blocked, picture/avatar/icon preserved), a fresh phone/profile can no longer overwrite an existing cloud backup without restore or explicit overwrite confirm showing the remote date, Ab Wheel cm kept through tick/finish/template, plate ? and Abs clock use the placeholder you see, progression all-sets preserves structure and back-offs advance only when every back-off hits the top, exercise type change keeps history, PIN now guards token/export/restore/backup-mode with lockout and stronger hash, profile switch aborts if save fails, pre-restore snapshots, muscles sync versioned, CSV repeated blocks/distance/timezone preserved, import size caps, owner/repo validation, IndexedDB authoritative with orphan-profile recovery, drag reorder guarded with auto-scroll and Move up/down, Abs Timer survives overlay re-renders, rest=0 honoured, expired rest beeps on reload, radar by ratio with strict variants, plateau only if recent, body-load first day neutral, Russian no-flash, heatmap tap, backup staleness warning"],
 "v0.25.9":["Strength radar gains a 12-month overlay: cyan shape = same true top-set calculation using sessions up to 12 months ago, alongside lime now and grey 3 months ago; rings scale to the strongest axis across all three shapes + 15% headroom, legend and Details rows show the 12-month values"],

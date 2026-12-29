@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.2
+- Rest finished notification vibrates when sound is off; silent only when sound and vibration both off.
+
 ## v0.26.1
 - Muscle group detail: tap a muscle bar row (Back, Core, etc.) or a body-map zone to open a sheet listing exercises contributing in the last 7 days — weighted sets with primary/secondary label, kg volume, % of group total, last date, sorted descending; running equivalent sets shown as a separate line for Legs/Glutes/Calves; empty group shows "No exercises this week"; Russian strings, button rows with aria-labels, keyboard-accessible body-map zones; aggregation mirrors muscleSummary so rows sum to bar totals
 
