@@ -320,7 +320,7 @@ html[data-theme="light"] svg text[fill="#22d3ee"]{fill:#0e7490}
 <script>
 "use strict";
 /* Gym App v0.1 - single file, no dependencies. Data in localStorage. */
-const APP_VERSION="v0.26.4";
+const APP_VERSION="v0.26.5";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -3583,8 +3583,13 @@ function profileCardParts(){const bl=bodyLoad();
     const ratio=(bp,sets)=>sets/(base[bp]||sets||1);
     const col=(bp,sets)=>{const r=ratio(bp,sets);return r>=1.6?"#f87171":r>=1.3?"#fb923c":r>=1.1?"#facc15":r>=0.7?"#a3e635":"#4ade80";};
     parts.muscleGroups='<div class="card"><b style="font-size:18px">'+L("Muscle groups · last 7 days","Группы мышц · за 7 дней")+'</b>'+
-     '<div class="muted small">'+L("Tap a group or body-map zone for contributing exercises · Bar = sets vs your busiest group · colour vs your typical week: green low, lime normal, yellow +10%, orange +30%, red +60% spike",
-       "Нажмите группу или зону карты тела, чтобы увидеть упражнения · Полоса — подходы относительно самой загруженной группы · цвет — относительно обычной недели: зелёный мало, салатовый норма, жёлтый +10%, оранжевый +30%, красный +60% всплеск")+'</div>'+
+     '<div class="muted small">'+L("Tap a group or body-map zone for contributing exercises · Bar = sets vs your busiest group · colour vs your typical week: ",
+       "Нажмите группу или зону карты тела, чтобы увидеть упражнения · Полоса — подходы относительно самой загруженной группы · цвет — относительно обычной недели: ")+
+       '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#4ade80;margin:0 4px 0 2px;vertical-align:baseline"></span>'+L("green low, ","зелёный мало, ")+
+       '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#a3e635;margin:0 4px 0 2px;vertical-align:baseline"></span>'+L("lime normal, ","салатовый норма, ")+
+       '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#facc15;margin:0 4px 0 2px;vertical-align:baseline"></span>'+L("yellow +10%, ","жёлтый +10%, ")+
+       '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#fb923c;margin:0 4px 0 2px;vertical-align:baseline"></span>'+L("orange +30%, ","оранжевый +30%, ")+
+       '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f87171;margin:0 4px 0 2px;vertical-align:baseline"></span>'+L("red +60% spike","красный +60% всплеск")+'</div>'+
      (state.settings.muscleView!=="bars"?bodyMapHTML(ms.map(([bp,v])=>[bp,{sets:v.combined}]),base):"")+
      (state.settings.muscleView==="body"?"":ms.map(([bp,v])=>'<button type="button" data-action="muscle-detail" data-group="'+esc(bp)+'" aria-label="'+esc(bp)+' — '+L("show contributing exercises, last 7 days","показать упражнения, за 7 дней")+'" style="display:block;width:100%;text-align:left;margin-top:10px;padding:6px 2px;min-height:44px;border-radius:10px"><div class="row spread"><span>'+esc(bp)+' <span class="muted small">›</span></span>'+
       '<span class="muted small">'+(Math.round(v.sets*10)/10)+L(" sets"," подходов")+(v.run>0?' + '+(Math.round(v.run*10)/10)+L(" run"," бег"):'')+
@@ -3748,6 +3753,7 @@ function streakCardHTML(){const days=new Set(state.workouts.map(w=>w.date.slice(
 
 /* Update splash: shown once when APP_VERSION changes */
 const WHATS_NEW={
+"v0.26.5":["Muscle groups legend now shows a small round colour dot before each level — green low, lime normal, yellow +10%, orange +30%, red +60% spike — in the exact bar colours"],
 "v0.26.4":["Muscle group detail now shows the weighted-set maths per exercise and per session — raw sets \u00d7 muscle weight = weighted sets (primary 4 \u00d7 1 = 4 sets, secondary 4 \u00d7 0.5 = 2 sets) — with % and kg unchanged"],
 "v0.26.3":["Muscle group detail now lists every contributing session in the last 7 days under each exercise — date, weighted sets and kg, newest first — with the exercise total still in the header"],
 "v0.26.2":["Rest finished notification now vibrates even when rest sound is off (silent only when sound and vibration are both off)"],

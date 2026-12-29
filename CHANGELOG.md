@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.5
+- Muscle groups legend: small round colour dot before each level (green low, lime normal, yellow +10%, orange +30%, red +60% spike) in the exact bar colours; Russian labels kept
+
 ## v0.26.4
 - Muscle group detail shows weighted-set maths per exercise and per session: raw sets × muscle weight = weighted sets (primary "4 × 1 = 4 sets", secondary "4 × 0.5 = 2 sets"; mixed weights list each part); % and kg unchanged; Russian decimal commas
 
