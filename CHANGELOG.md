@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.6
+- Muscle colour thresholds reworked: green low (<0.7× typical week), lime normal (0.7–1.1×), yellow +10% (1.1–1.3×), orange +30% (1.3–1.6×), purple +60% (1.6–2.0×), red +100% spike (≥2.0×); applied to bars, body-map glow, legend dots/text and balance spike warnings; Russian labels
+
 ## v0.26.5
 - Muscle groups legend: small round colour dot before each level (green low, lime normal, yellow +10%, orange +30%, red +60% spike) in the exact bar colours; Russian labels kept
 
