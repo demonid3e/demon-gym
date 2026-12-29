@@ -1,14 +1,25 @@
-const CACHE="gym-app-v0.25.9";
+const CACHE="gym-app-v0.26.0";
 const ICON_CACHE="gym-icons-v2";
 /* exercises-db.json is NOT precached: the library is embedded (LIB_ALL),
    so precaching it duplicated ~0.8 MB. Notification icon icon-192.png is. */
 const ASSETS=["./","./index.html","./manifest.json","./icon-192.png","./icon-512.png","./icon-192.svg","./icon-512.svg"];
 self.addEventListener("install",e=>{
-  /* precache individually: one missing asset must not fail the whole install */
-  e.waitUntil(caches.open(CACHE)
-    .then(c=>Promise.allSettled(ASSETS.map(u=>c.add(u))))
-    .then(()=>self.skipWaiting()));});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k!==ICON_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+  /* index.html precache is mandatory: if it fails, install fails and the
+     old SW + old cache keep serving (no half-updated app). Other assets
+     are best-effort individually. */
+  e.waitUntil(caches.open(CACHE).then(async c=>{
+    await c.add("./index.html");
+    await Promise.allSettled(ASSETS.filter(u=>u!=="./index.html").map(u=>c.add(u)));
+    const hit=await c.match("./index.html");
+    if(!hit)throw new Error("index precache missing");
+  }).then(()=>self.skipWaiting()));});
+self.addEventListener("activate",e=>{e.waitUntil((async()=>{
+  /* only delete old caches after the new cache is verified complete */
+  const c=await caches.open(CACHE);
+  const hit=await c.match("./index.html");
+  if(hit){const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k!==CACHE&&k!==ICON_CACHE).map(k=>caches.delete(k)));}
+  await self.clients.claim();})());});
 self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET")return;
   const url=new URL(e.request.url);
