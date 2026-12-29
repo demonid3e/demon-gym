@@ -1,5 +1,8 @@
 # The Gym — Changelog
 
+## v0.26.4
+- Muscle group detail shows weighted-set maths per exercise and per session: raw sets × muscle weight = weighted sets (primary "4 × 1 = 4 sets", secondary "4 × 0.5 = 2 sets"; mixed weights list each part); % and kg unchanged; Russian decimal commas
+
 ## v0.26.3
 - Muscle group detail sheet lists every contributing session in the last 7 days under each exercise (date, weighted sets, kg; newest first), exercise total remains in the header; Russian date/set labels; totals unchanged
 
